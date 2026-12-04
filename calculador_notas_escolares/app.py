@@ -640,7 +640,7 @@ class App(ctk.CTk):
         Remove status e campos administrativos; ignora cabeçalhos e linhas sem nome.
         """
         import re
-        status_words = {"ATIVO", "INATIVO", "ALUNO", "ALUNA", "ATIVA", "INATIVA", "MATRICULADO", "CANCELADO", "TRANSFERIDO", "DESISTENTE", "LICENCA", "MEDICA", "MEDICO", "ATESTADO", "FALTOSO", "FALTOSA", "AFASTADO", "AFASTADA", "TRANCADO", "TRANCADA"}
+        status_words = {"ATIVO", "INATIVO", "ALUNO", "ALUNA", "ATIVA", "INATIVA", "MATRICULADO", "CANCELADO", "TRANSFERIDO", "DESISTENTE", "LICENCA", "LICENÇA", "MEDICA", "MÉDICA", "MEDICO", "MÉDICO", "ATESTADO", "FALTOSO", "FALTOSA", "AFASTADO", "AFASTADA", "TRANCADO", "TRANCADA"}
         header_words = {"NOME", "NOME DO ALUNO", "ALUNO", "ALUNOS", "MATRICULA", "MATRÍCULA", "RA", "STATUS", "SITUACAO", "SITUAÇÃO"}
         results = []
         for line in raw_text.replace("\r", "\n").splitlines():
