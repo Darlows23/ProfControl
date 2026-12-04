@@ -1,0 +1,51 @@
+PROF.CONTROL 1.2.1 — ATUALIZADOR COM BACKUP OBRIGATÓRIO
+====================================================
+
+O atualizador está preparado, mas precisa do endereço do repositório GitHub para funcionar.
+Não publique dados de alunos, banco SQLite, backups ou informações escolares no repositório.
+
+1) Crie um repositório PÚBLICO no GitHub, por exemplo: ProfControl.
+2) No arquivo calculador_notas_escolares/app.py, substitua:
+       GITHUB_REPOSITORY = "Darlows23/ProfControl"
+   pelo identificador real, no formato "Darlows23/ProfControl".
+3) Gere novamente o instalador executando GERAR_INSTALADOR.bat.
+4) Instale essa versão 1.2.1. O atualizador só estará ativo na versão compilada com o repositório correto.
+
+PUBLICAR UMA ATUALIZAÇÃO FUTURA
+-------------------------------
+- Atualize APP_VERSION no app.py e MyAppVersion no installer/ProfControl.iss.
+- Gere o instalador normalmente.
+- Dentro de dist, compacte SOMENTE o conteúdo de dist/Prof.Control em um ZIP chamado
+  ProfControl_update_VERSAO.zip (os arquivos devem ficar na raiz do ZIP; não inclua a pasta pai).
+- Calcule SHA-256 do ZIP (PowerShell):
+    (Get-FileHash .\ProfControl_update_VERSAO.zip -Algorithm SHA256).Hash.ToLower()
+- Crie latest.json na raiz do repositório com este formato:
+    {
+      "version": "1.3.0",
+      "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.3.0/ProfControl_update_1.3.0.zip",
+      "sha256": "COLE_AQUI_O_SHA256_HEXADECIMAL",
+      "release_notes": "Resumo das melhorias desta versão."
+    }
+- Crie uma Release no GitHub com a tag v1.3.0 e anexe o ZIP.
+- Envie/atualize latest.json na branch main.
+
+COMPORTAMENTO
+-------------
+O aplicativo consulta latest.json ao iniciar, em segundo plano. Se estiver offline, nada muda.
+Quando uma versão mais nova é encontrada, o ZIP é baixado para
+%LOCALAPPDATA%\Prof.Control\updates e validado pelo SHA-256.
+A instalação ocorre somente ao fechar o aplicativo. Como a instalação atual usa
+Arquivos de Programas, o Windows pode solicitar confirmação de administrador.
+Antes de substituir qualquer arquivo, o auxiliar aguarda o encerramento do programa,
+cria um backup SQLite exclusivo com data e hora em %LOCALAPPDATA%\Prof.Control\backups
+e valida PRAGMA integrity_check. Se o banco não existir, estiver vazio, não puder ser
+copiado ou o backup não passar na validação, a atualização é CANCELADA. Os backups
+existentes não são sobrescritos. Depois disso, o auxiliar cria uma cópia dos arquivos
+do programa e tenta restaurá-los se a substituição falhar. O banco e os backups não
+são removidos pelo processo normal de atualização.
+
+OBSERVAÇÃO DE SEGURANÇA
+----------------------
+Use somente um repositório GitHub sob seu controle e HTTPS. O SHA-256 detecta pacote
+corrompido ou diferente do publicado no manifesto; ele não substitui uma assinatura
+criptográfica do editor. Não aceite manifestos de repositórios desconhecidos.

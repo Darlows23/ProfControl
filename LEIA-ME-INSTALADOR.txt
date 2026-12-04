@@ -1,0 +1,41 @@
+PROF.CONTROL v1.1 — INSTALADOR WINDOWS
+
+ESTA PASTA GERA O SETUP.EXE NO WINDOWS.
+O executável final não pode ser compilado neste ambiente; a compilação usa
+PyInstaller e Inno Setup no próprio Windows.
+
+PASSOS
+1. Extraia o ZIP.
+2. Instale Python 3.10+ (marque Add Python to PATH / Python Launcher).
+3. Instale Inno Setup 6: https://jrsoftware.org/isinfo.php
+4. Execute GERAR_INSTALADOR.bat.
+5. O arquivo final estará em output\ProfControl_Setup.exe.
+
+DADOS E PRIVACIDADE
+- Banco de dados: %LOCALAPPDATA%\Prof.Control\notas_escolares.db
+- Backups: %LOCALAPPDATA%\Prof.Control\backups
+- O aplicativo funciona offline e não requer conta.
+- O instalador não inclui seus dados pessoais.
+- Desinstalar o programa não remove a pasta de dados do usuário.
+
+MIGRAÇÃO
+Se existir notas_escolares.db na pasta antiga do programa, a primeira execução
+copia esse banco para a nova pasta de dados somente se ainda não houver banco
+no destino. Faça backup manual antes da primeira execução da nova versão.
+
+BACKUP E RESTAURAÇÃO
+No menu lateral, abra "Backup e restauração".
+- Criar backup agora: salva uma cópia .db escolhida por você.
+- Restaurar: valida o arquivo, pergunta confirmação e substitui os dados atuais.
+- Antes de restaurar, o programa cria um backup do banco atual.
+
+FONTES / DISTRIBUIÇÃO
+KiriFont.ttf foi fornecida pelo usuário. Confirme sua licença antes de distribuir
+o aplicativo a terceiros. Droid Sans e bibliotecas devem manter os avisos e
+condições de suas respectivas licenças.
+
+
+SEGURANCA DO ATUALIZADOR 1.2.1
+Antes de aplicar uma atualização, o auxiliar cria um backup SQLite com nome exclusivo
+em %LOCALAPPDATA%\Prof.Control\backups e valida sua integridade. Se não conseguir
+criar e validar esse backup, cancela a atualização sem substituir os arquivos do app.

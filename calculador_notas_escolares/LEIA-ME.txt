@@ -1,0 +1,16 @@
+Prof.Control v1.0
+
+Instalacao:
+1. Extraia esta pasta.
+2. Preserve/cop ie seu arquivo notas_escolares.db para esta pasta (se ja possui dados).
+3. Instale as dependencias: py -m pip install -r requirements.txt
+4. Execute: py app.py
+
+Gerenciar atividades:
+Na tela Lancamento de notas, selecione a turma e o bimestre e clique em
+"Gerenciar atividades". Escolha uma atividade para editar nome, tipo, peso
+e total de vistos, ou exclui-la.
+
+ATENCAO: excluir uma atividade apaga tambem todos os lancamentos de notas/vistos
+associados a ela. O programa pede confirmacao antes da exclusao. Bimestres
+fechados permanecem bloqueados para alteracoes.

@@ -1,0 +1,21 @@
+# Dados pessoais e banco local
+*.db
+*.sqlite
+*.sqlite3
+backups/
+updates/
+
+# Ambientes e arquivos temporários de compilação
+.build-venv/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+output/
+*.spec
+
+# Configurações locais do Windows/editor
+.DS_Store
+Thumbs.db

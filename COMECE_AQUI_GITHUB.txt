@@ -1,0 +1,15 @@
+PROF.CONTROL 1.2.1 — PACOTE CONFIGURADO PARA O GITHUB
+
+Repositório configurado no aplicativo: Darlows23/ProfControl
+Manifesto consultado em: https://raw.githubusercontent.com/Darlows23/ProfControl/main/latest.json
+
+IMPORTANTE: o repositório foi verificado e está vazio no momento. Este pacote NÃO foi enviado automaticamente ao GitHub.
+
+PRÓXIMOS PASSOS
+1. Extraia esta pasta em um local permanente no Windows.
+2. Confira que calculador_notas_escolares/app.py contém GITHUB_REPOSITORY = "Darlows23/ProfControl".
+3. Execute GERAR_INSTALADOR.bat e instale ProfControl_Setup.exe para habilitar o atualizador.
+4. Para publicar a primeira atualização posterior à 1.2.1, use uma versão maior (ex.: 1.2.2), gere o ZIP de release somente com o conteúdo de dist/Prof.Control, publique o ZIP numa GitHub Release e coloque latest.json na branch main.
+5. Nunca envie DB, backups, dados de alunos, pasta .build-venv, build, dist local completo ou arquivos pessoais para o repositório.
+
+Consulte GITHUB_ATUALIZACOES.txt para as instruções detalhadas.
