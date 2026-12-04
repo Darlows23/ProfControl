@@ -306,6 +306,34 @@ class App(ctk.CTk):
                     pass
         self.destroy()
 
+    def confirm_action(self, title, message, parent=None, confirm_text="Confirmar", danger=False):
+        """Confirmações maiores, legíveis e consistentes com a identidade visual."""
+        owner = parent or self
+        dialog = ctk.CTkToplevel(owner)
+        dialog.title(title)
+        dialog.geometry("580x310")
+        dialog.minsize(460, 270)
+        dialog.transient(owner)
+        dialog.grab_set()
+        result = {"confirmed": False}
+        icon_color = "#B54735" if danger else "#287A4B"
+        symbol = "⚠" if danger else "✓"
+        ctk.CTkLabel(dialog, text=symbol, text_color=icon_color, font=ctk.CTkFont(size=38, weight="bold")).pack(pady=(22, 4))
+        ctk.CTkLabel(dialog, text=title, font=ctk.CTkFont(size=22, weight="bold"), text_color="#17243A").pack(pady=(0, 8))
+        ctk.CTkLabel(dialog, text=message, font=ctk.CTkFont(size=16), wraplength=510, justify="center").pack(fill="both", expand=True, padx=28, pady=8)
+        actions = ctk.CTkFrame(dialog, fg_color="transparent")
+        actions.pack(fill="x", padx=24, pady=(8, 20))
+        def finish(value):
+            result["confirmed"] = value
+            dialog.grab_release()
+            dialog.destroy()
+        ctk.CTkButton(actions, text="Cancelar", height=46, font=ctk.CTkFont(size=15), fg_color="#64748B", hover_color="#475569", command=lambda: finish(False)).pack(side="left", expand=True, fill="x", padx=(0, 8))
+        ctk.CTkButton(actions, text=confirm_text, height=46, font=ctk.CTkFont(size=15, weight="bold"), fg_color="#B54735" if danger else "#287A4B", hover_color="#923B2D" if danger else "#1F603A", command=lambda: finish(True)).pack(side="left", expand=True, fill="x", padx=(8, 0))
+        dialog.protocol("WM_DELETE_WINDOW", lambda: finish(False))
+        dialog.bind("<Escape>", lambda _event: finish(False))
+        dialog.wait_window()
+        return result["confirmed"]
+
     def toggle_fullscreen(self, _event=None):
         self.fullscreen = not self.fullscreen
         self.attributes("-fullscreen", self.fullscreen)
@@ -491,7 +519,7 @@ class App(ctk.CTk):
         selected = self.class_tree.selection()
         if not selected:
             messagebox.showinfo("Turmas", "Selecione uma turma primeiro."); return
-        if messagebox.askyesno("Confirmar", "Excluir a turma e todos os seus alunos, atividades e notas?"):
+        if self.confirm_action("Excluir turma", "Excluir a turma e todos os seus alunos, atividades e notas? Esta ação não pode ser desfeita.", confirm_text="Excluir turma", danger=True):
             self.db.run("DELETE FROM classes WHERE id=?", (int(selected[0]),))
             self.show_classes()
 
@@ -617,7 +645,7 @@ class App(ctk.CTk):
             if not parsed_names:
                 messagebox.showwarning("Importação", "Não há nomes novos para importar.", parent=dialog)
                 return
-            if not messagebox.askyesno("Confirmar importação", f"Cadastrar {len(parsed_names)} aluno(s) nesta turma?", parent=dialog):
+            if not self.confirm_action("Confirmar importação", f"Cadastrar {len(parsed_names)} aluno(s) nesta turma?", parent=dialog, confirm_text="Importar alunos"):
                 return
             self.db.automatic_backup()
             self.db.conn.executemany("INSERT INTO students(class_id,name) VALUES(?,?)", [(class_id, n) for n in parsed_names])
@@ -713,7 +741,7 @@ class App(ctk.CTk):
         selected = self.student_tree.selection()
         if not selected:
             messagebox.showinfo("Alunos", "Selecione um aluno primeiro."); return
-        if messagebox.askyesno("Confirmar", "Excluir este aluno e seus lançamentos de notas?"):
+        if self.confirm_action("Excluir aluno", "Excluir este aluno e seus lançamentos de notas? Esta ação não pode ser desfeita.", confirm_text="Excluir aluno", danger=True):
             self.db.run("DELETE FROM students WHERE id=?", (int(selected[0]),))
             self.render_students(class_id)
 
@@ -785,7 +813,7 @@ class App(ctk.CTk):
         grade_count = self.db.all("SELECT COUNT(*) FROM grades WHERE activity_id=?", (aid,))[0][0]
         detail = (f"A atividade '{activity_name}' possui {grade_count} lançamento(s). " if grade_count else "")
         warning = detail + "Excluir a atividade também apagará todos os lançamentos associados a ela. Essa ação não pode ser desfeita. Deseja continuar?"
-        if not messagebox.askyesno("Confirmar exclusão", warning, icon="warning", parent=picker or self):
+        if not self.confirm_action("Confirmar exclusão", warning, parent=picker or self, confirm_text="Excluir atividade", danger=True):
             return
         self.db.run("DELETE FROM activities WHERE id=?", (aid,))
         if picker is not None and picker.winfo_exists():
@@ -978,7 +1006,7 @@ class App(ctk.CTk):
         class_name, school_year = class_row[0]
         if self.db.is_bimester_closed(class_id, bimester):
             messagebox.showinfo("Bimestre já fechado", "Este bimestre já possui um registro fechado."); return
-        if not messagebox.askyesno("Fechar bimestre", f"Deseja fechar o {bimester}º bimestre da turma {class_name}?\n\nSerá criado um registro permanente para consulta. O registro fechado não será alterado por mudanças futuras."):
+        if not self.confirm_action("Fechar bimestre", f"Deseja fechar o {bimester}º bimestre da turma {class_name}?\n\nSerá criado um registro permanente para consulta. Os fechamentos anteriores continuarão disponíveis no histórico.", confirm_text="Fechar bimestre"):
             return
         activities = self.db.all("SELECT id,name,kind,weight,max_vistos FROM activities WHERE class_id=? AND bimester=? ORDER BY id", (class_id,bimester))
         students = self.db.all("SELECT id,name,observation FROM students WHERE class_id=? ORDER BY name", (class_id,))
@@ -1012,7 +1040,7 @@ class App(ctk.CTk):
         bar.pack(fill="x", pady=8)
         ctk.CTkButton(bar, text="Consultar registro", command=lambda:self.view_closed_record(tree)).pack(side="left")
         ctk.CTkButton(bar, text="▤  PDF / Imprimir", command=lambda:self.print_selected_closed_record(tree)).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text="Restaurar bimestre", fg_color="#287a4b", hover_color="#1f603a", command=lambda:self.restore_closed_bimester(tree)).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Restaurar turma", fg_color="#287a4b", hover_color="#1f603a", command=lambda:self.restore_closed_bimester(tree)).pack(side="left", padx=8)
         ctk.CTkButton(bar, text="Excluir registro selecionado", fg_color="#9b3030", hover_color="#7d2424", command=lambda:self.delete_closed_record(tree)).pack(side="left", padx=8)
 
     def restore_closed_bimester(self, tree):
@@ -1024,10 +1052,7 @@ class App(ctk.CTk):
         if not row:
             return
         class_id, bimester, class_name = row[0]
-        if not messagebox.askyesno("Restaurar bimestre",
-            f"Deseja reabrir o {bimester}º bimestre da turma {class_name}?\\n\\n"
-            "As notas, atividades e vistos atuais serão mantidos. O registro histórico não será apagado.",
-            parent=self):
+        if not self.confirm_action("Restaurar turma", f"Deseja reabrir o {bimester}º bimestre da turma {class_name}?\\n\\nAs notas, atividades e vistos atuais serão mantidos. O registro histórico não será apagado.", confirm_text="Restaurar turma"):
             return
         self.db.run("INSERT INTO reopened_bimesters(class_id,bimester,reopened_at) VALUES(?,?,?) "
                     "ON CONFLICT(class_id,bimester) DO UPDATE SET reopened_at=excluded.reopened_at",
@@ -1151,7 +1176,7 @@ class App(ctk.CTk):
         selected = tree.selection()
         if not selected:
             messagebox.showinfo("Registros", "Selecione um registro primeiro."); return
-        if messagebox.askyesno("Excluir fechamento", "Excluir permanentemente este registro histórico? As notas atuais da turma não serão alteradas."):
+        if self.confirm_action("Excluir fechamento", "Excluir permanentemente este registro histórico? As notas atuais da turma não serão alteradas.", confirm_text="Excluir registro", danger=True):
             self.db.run("DELETE FROM closed_bimesters WHERE id=?", (int(selected[0]),))
             self.show_closed_bimesters()
 
