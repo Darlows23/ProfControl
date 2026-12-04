@@ -301,9 +301,27 @@ class App(ctk.CTk):
             if helper.exists():
                 params = f'--pid {os.getpid()} --archive "{archive}" --install-dir "{APP_DIR}" --db-path "{DB_PATH}" --backup-dir "{BACKUP_DIR}"'
                 try:
-                    ctypes.windll.shell32.ShellExecuteW(None, "runas", str(helper), params, str(APP_DIR), 1)
-                except Exception:
-                    pass
+                    result = ctypes.windll.shell32.ShellExecuteW(None, "runas", str(helper), params, str(APP_DIR), 1)
+                    if result <= 32:
+                        messagebox.showwarning(
+                            "Atualização pendente",
+                            "O Windows não iniciou o atualizador. Nenhum arquivo do programa foi alterado. "
+                            "Você pode tentar novamente ao fechar o Prof.Control.",
+                            parent=self
+                        )
+                except Exception as exc:
+                    messagebox.showwarning(
+                        "Atualização pendente",
+                        f"Não foi possível iniciar o atualizador. Nenhum arquivo do programa foi alterado.\\n\\n{exc}",
+                        parent=self
+                    )
+            else:
+                messagebox.showwarning(
+                    "Atualizador não encontrado",
+                    "O pacote foi baixado, mas o auxiliar de atualização não está instalado. "
+                    "O Prof.Control será fechado sem alterar os arquivos.",
+                    parent=self
+                )
         self.destroy()
 
     def confirm_action(self, title, message, parent=None, confirm_text="Confirmar", danger=False):
@@ -410,9 +428,9 @@ class App(ctk.CTk):
             except Exception as exc:
                 messagebox.showerror("Não foi possível restaurar", str(exc), parent=self)
                 return
-            if not messagebox.askyesno("Confirmar restauração",
+            if not self.confirm_action("Confirmar restauração",
                     "A restauração substituirá os dados atuais. Será criado um backup automático do estado atual. Continuar?",
-                    parent=self):
+                    parent=self, confirm_text="Restaurar dados", danger=True):
                 return
             try:
                 self.db.automatic_backup()
