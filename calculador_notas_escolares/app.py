@@ -148,6 +148,12 @@ class Database:
             closed_at TEXT NOT NULL,
             snapshot TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS reopened_bimesters (
+            class_id INTEGER NOT NULL,
+            bimester INTEGER NOT NULL CHECK(bimester BETWEEN 1 AND 4),
+            reopened_at TEXT NOT NULL,
+            PRIMARY KEY(class_id, bimester)
+        );
         """)
         # Migração segura para bancos criados na versão 0.1.
         student_columns = [row[1] for row in self.conn.execute("PRAGMA table_info(students)")]
@@ -163,6 +169,13 @@ class Database:
         cur = self.conn.execute(sql, params)
         self.conn.commit()
         return cur.lastrowid
+
+    def is_bimester_closed(self, class_id, bimester):
+        return self.conn.execute(
+            "SELECT 1 FROM closed_bimesters WHERE class_id=? AND bimester=? "
+            "AND NOT EXISTS (SELECT 1 FROM reopened_bimesters r WHERE r.class_id=? AND r.bimester=?) LIMIT 1",
+            (class_id, bimester, class_id, bimester)
+        ).fetchone() is not None
 
     def average(self, student_id, class_id, bimester):
         rows = self.all("""SELECT a.weight, a.kind, a.max_vistos, g.score, g.vistos
@@ -627,7 +640,7 @@ class App(ctk.CTk):
         Remove status e campos administrativos; ignora cabeçalhos e linhas sem nome.
         """
         import re
-        status_words = {"ATIVO", "INATIVO", "ALUNO", "ALUNA", "ATIVA", "INATIVA", "MATRICULADO", "CANCELADO", "TRANSFERIDO", "DESISTENTE"}
+        status_words = {"ATIVO", "INATIVO", "ALUNO", "ALUNA", "ATIVA", "INATIVA", "MATRICULADO", "CANCELADO", "TRANSFERIDO", "DESISTENTE", "LICENCA", "MEDICA", "MEDICO", "ATESTADO", "FALTOSO", "FALTOSA", "AFASTADO", "AFASTADA", "TRANCADO", "TRANCADA"}
         header_words = {"NOME", "NOME DO ALUNO", "ALUNO", "ALUNOS", "MATRICULA", "MATRÍCULA", "RA", "STATUS", "SITUACAO", "SITUAÇÃO"}
         results = []
         for line in raw_text.replace("\r", "\n").splitlines():
@@ -709,7 +722,7 @@ class App(ctk.CTk):
         self.heading("Lançamento de notas", "Escolha uma turma para registrar atividades e consultar médias.")
         self.choose_class(self.content, self.render_grades)
 
-    def render_grades(self, class_id):
+    def render_grades(self, class_id, selected_bimester=1):
         self.current_class_id = class_id
         self.clear_content()
         class_name = self.db.all("SELECT name FROM classes WHERE id=?", (class_id,))[0][0]
@@ -717,19 +730,19 @@ class App(ctk.CTk):
         top = ctk.CTkFrame(self.content, fg_color="transparent"); top.pack(fill="x")
         ctk.CTkLabel(top, text="Bimestre:").pack(side="left", padx=(0, 8))
         bim = ctk.CTkOptionMenu(top, values=["1", "2", "3", "4"], command=lambda v: (self.update_bimester_status(class_id, int(v)), self.refresh_grade_table(class_id, int(v))))
-        bim.set("1"); bim.pack(side="left")
+        bim.set(str(selected_bimester)); bim.pack(side="left")
         self.add_activity_button = ctk.CTkButton(top, text="+ Nova atividade", command=lambda: self.add_activity(class_id, int(bim.get())))
         self.add_activity_button.pack(side="left", padx=12)
         self.close_button = ctk.CTkButton(top, text="Fechar bimestre", fg_color="#287a4b", hover_color="#1f603a", command=lambda: self.close_bimester(class_id, int(bim.get())))
         self.close_button.pack(side="right")
         self.bimester_status = ctk.CTkLabel(self.content, text="")
         self.bimester_status.pack(anchor="w", pady=(6,0))
-        self.update_bimester_status(class_id, 1)
+        self.update_bimester_status(class_id, selected_bimester)
         self.grade_table_frame = ctk.CTkFrame(self.content); self.grade_table_frame.pack(fill="both", expand=True, pady=12)
-        self.refresh_grade_table(class_id, 1)
+        self.refresh_grade_table(class_id, selected_bimester)
 
     def update_bimester_status(self, class_id, bimester):
-        closed = self.db.all("SELECT COUNT(*) FROM closed_bimesters WHERE class_id=? AND bimester=?", (class_id,bimester))[0][0] > 0
+        closed = self.db.is_bimester_closed(class_id, bimester)
         if closed:
             self.bimester_status.configure(text="BIMESTRE FECHADO — notas e atividades bloqueadas. Consulte o registro em 'Bimestres fechados'.", text_color="#d69e36")
             self.add_activity_button.configure(state="disabled")
@@ -765,7 +778,7 @@ class App(ctk.CTk):
 
     def delete_activity(self, class_id, bimester, activity, picker=None):
         """Exclui uma atividade da turma e seus lançamentos após confirmação explícita."""
-        if self.db.all("SELECT COUNT(*) FROM closed_bimesters WHERE class_id=? AND bimester=?", (class_id, bimester))[0][0]:
+        if self.db.is_bimester_closed(class_id, bimester):
             messagebox.showwarning("Bimestre fechado", "Este bimestre está fechado e não aceita exclusões.", parent=picker or self)
             return
         aid, activity_name = activity[0], activity[1]
@@ -781,7 +794,7 @@ class App(ctk.CTk):
         messagebox.showinfo("Atividade excluída", f"'{activity_name}' foi excluída com seus lançamentos.", parent=self)
 
     def open_activity_editor(self, class_id, bimester, activity=None):
-        if self.db.all("SELECT COUNT(*) FROM closed_bimesters WHERE class_id=? AND bimester=?", (class_id,bimester))[0][0]:
+        if self.db.is_bimester_closed(class_id, bimester):
             messagebox.showwarning("Bimestre fechado", "Este bimestre está fechado e não aceita alterações.")
             return
         editing = activity is not None
@@ -819,9 +832,9 @@ class App(ctk.CTk):
                     existing_grades = self.db.all("SELECT COUNT(*), MAX(vistos) FROM grades WHERE activity_id=?", (aid,))[0]
                     if kind.get() != activity[2] and existing_grades[0] > 0:
                         raise ValueError("Não é possível trocar o tipo de uma atividade que já possui lançamentos. Crie outra atividade para usar outro tipo.")
-                    if kind.get() == "visto" and existing_grades[1] is not None and total < existing_grades[1]:
-                        raise ValueError("O total de vistos não pode ser menor que a maior quantidade já lançada.")
                     self.db.run("UPDATE activities SET name=?,kind=?,weight=?,max_vistos=? WHERE id=?", (activity_name, kind.get(), w, total, aid))
+                    if kind.get() == "visto":
+                        self.db.run("UPDATE grades SET vistos=MIN(vistos, ?) WHERE activity_id=? AND vistos IS NOT NULL", (total, aid))
                 else:
                     self.db.run("INSERT INTO activities(class_id,bimester,name,kind,weight,max_vistos) VALUES(?,?,?,?,?,?)", (class_id,bimester,activity_name,kind.get(),w,total))
                 dialog.destroy(); self.refresh_grade_table(class_id,bimester)
@@ -860,13 +873,14 @@ class App(ctk.CTk):
         if not activities:
             ctk.CTkLabel(self.grade_table_frame, text="Nenhuma atividade cadastrada neste bimestre. Clique em '+ Nova atividade' para começar.", font=ctk.CTkFont(size=17), wraplength=850).pack(padx=20,pady=35)
             return
-        columns = ("student",) + tuple(f"a{a[0]}" for a in activities) + ("average",)
+        columns = ("student", "observation") + tuple(f"a{a[0]}" for a in activities) + ("average",)
         wrap = ctk.CTkFrame(self.grade_table_frame, fg_color="transparent"); wrap.pack(fill="both",expand=True,padx=8,pady=8)
         style = ttk.Style()
         style.configure("Grade.Treeview", rowheight=66, font=("Droid Sans", 16))
         style.configure("Grade.Treeview.Heading", font=("Droid Sans", 15, "bold"))
         tree = ttk.Treeview(wrap, columns=columns, show="headings", style="Grade.Treeview")
-        tree.heading("student", text="Aluno / observação"); tree.column("student", width=330, minwidth=260, anchor="w", stretch=True)
+        tree.heading("student", text="Aluno"); tree.column("student", width=260, minwidth=210, anchor="w", stretch=True)
+        tree.heading("observation", text="Observação"); tree.column("observation", width=300, minwidth=180, anchor="w", stretch=True)
         for aid, aname, kind, weight, max_vistos in activities:
             tree.heading(f"a{aid}", text=f"{aname}\nPeso {weight:g}")
             tree.column(f"a{aid}", width=145, minwidth=110, anchor="center", stretch=True)
@@ -887,14 +901,13 @@ class App(ctk.CTk):
                 vals.append(value)
             avg=self.db.average(sid,class_id,bimester)
             observation = self.db.all("SELECT observation FROM students WHERE id=?", (sid,))[0][0] or ""
-            display_name = f"{sname}\n{observation}" if observation else sname
             rounded = self.db.rounded_average(avg)
-            vals=[display_name]+vals+[str(rounded) if rounded is not None else "—"]
+            vals=[sname, observation]+vals+[str(rounded) if rounded is not None else "—"]
             tree.insert("","end",iid=str(sid),values=vals)
         def filter_students(*_):
             term = search.get().strip().casefold()
             for item in tree.get_children(""):
-                student_name = str(tree.item(item, "values")[0]).split("\n",1)[0].casefold()
+                student_name = str(tree.item(item, "values")[0]).casefold()
                 if term in student_name:
                     tree.reattach(item, "", "end")
                 else:
@@ -919,40 +932,51 @@ class App(ctk.CTk):
         ctk.CTkLabel(controls,text="Duplo clique em uma nota para editar. Enter ou Tab confirma. Use F11 para tela cheia.",text_color="gray65", font=ctk.CTkFont(size=14)).pack(side="left")
         ctk.CTkButton(controls,text="Gerenciar atividades",font=ctk.CTkFont(size=15),height=42,command=lambda:self.edit_activity(class_id,bimester,activities)).pack(side="right", padx=(8,0))
         ctk.CTkButton(controls,text="Lançar / editar por formulário",font=ctk.CTkFont(size=15),height=42,command=lambda:self.edit_grade(tree,activities,class_id,bimester)).pack(side="right")
-        activity_by_column = {f"#{i+2}": a for i, a in enumerate(activities)}
+        activity_by_column = {f"#{i+3}": a for i, a in enumerate(activities)}
         tree.bind("<Double-1>", lambda event: self.begin_cell_edit(event, tree, activity_by_column, class_id, bimester))
-        obs_frame = ctk.CTkFrame(self.grade_table_frame, fg_color="transparent")
-        obs_frame.pack(fill="x", padx=10, pady=(0,8))
-        ctk.CTkLabel(obs_frame, text="Observação do aluno selecionado:", font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w")
-        self.grade_observation = ctk.CTkTextbox(obs_frame, height=54, font=ctk.CTkFont(size=15))
-        self.grade_observation.pack(fill="x", pady=4)
-        self.grade_observation.insert("1.0", "Selecione um aluno na tabela para consultar ou editar sua observação.")
-        self.grade_observation.configure(state="disabled")
-        self.grade_observation_student = None
-        def on_student_select(_event=None):
-            selected = tree.selection()
-            if not selected: return
-            sid = int(selected[0]); self.grade_observation_student = sid
-            note = self.db.all("SELECT observation FROM students WHERE id=?", (sid,))[0][0] or ""
-            self.grade_observation.configure(state="normal")
-            self.grade_observation.delete("1.0", "end")
-            self.grade_observation.insert("1.0", note)
-        tree.bind("<<TreeviewSelect>>", on_student_select)
-        ctk.CTkButton(obs_frame, text="Salvar observação", height=38, font=ctk.CTkFont(size=14), command=self.save_grade_observation).pack(anchor="e")
+        tree.bind("<Double-1>", lambda event: self.begin_observation_edit(event, tree, class_id), add="+")
+        ctk.CTkLabel(self.grade_table_frame, text="Dê duplo clique na coluna Observação para editar o texto ao lado do nome do aluno.", text_color="gray65", font=ctk.CTkFont(size=13)).pack(anchor="w", padx=12, pady=(0,6))
 
-    def save_grade_observation(self):
-        sid = getattr(self, "grade_observation_student", None)
-        if sid is None:
-            messagebox.showinfo("Observação", "Selecione um aluno na tabela primeiro."); return
-        note = self.grade_observation.get("1.0", "end-1c").strip()
-        self.db.run("UPDATE students SET observation=? WHERE id=?", (note, sid))
-        messagebox.showinfo("Observação", "Observação salva com sucesso.")
+    def begin_observation_edit(self, event, tree, class_id):
+        if tree.identify("region", event.x, event.y) != "cell" or tree.identify_column(event.x) != "#2":
+            return
+        row = tree.identify_row(event.y)
+        if not row:
+            return
+        bbox = tree.bbox(row, "#2")
+        if not bbox:
+            return
+        x, y, width, height = bbox
+        editor = ttk.Entry(tree, font=("Droid Sans", 13))
+        editor.place(x=x, y=y, width=width, height=height)
+        editor.insert(0, tree.set(row, "observation"))
+        editor.select_range(0, "end")
+        editor.focus_set()
+        done = {"value": False}
+        def commit(_event=None):
+            if done["value"]:
+                return "break"
+            note = editor.get().strip()
+            self.db.run("UPDATE students SET observation=? WHERE id=?", (note, int(row)))
+            tree.set(row, "observation", note)
+            done["value"] = True
+            editor.destroy()
+            return "break"
+        def cancel(_event=None):
+            done["value"] = True
+            editor.destroy()
+            return "break"
+        editor.bind("<Return>", commit)
+        editor.bind("<KP_Enter>", commit)
+        editor.bind("<FocusOut>", commit)
+        editor.bind("<Escape>", cancel)
+        return "break"
 
     def close_bimester(self, class_id, bimester):
         class_row = self.db.all("SELECT name, school_year FROM classes WHERE id=?", (class_id,))
         if not class_row: return
         class_name, school_year = class_row[0]
-        if self.db.all("SELECT COUNT(*) FROM closed_bimesters WHERE class_id=? AND bimester=?", (class_id,bimester))[0][0]:
+        if self.db.is_bimester_closed(class_id, bimester):
             messagebox.showinfo("Bimestre já fechado", "Este bimestre já possui um registro fechado."); return
         if not messagebox.askyesno("Fechar bimestre", f"Deseja fechar o {bimester}º bimestre da turma {class_name}?\n\nSerá criado um registro permanente para consulta. O registro fechado não será alterado por mudanças futuras."):
             return
@@ -973,12 +997,13 @@ class App(ctk.CTk):
             student_data.append({"id": sid, "name": sname, "observation": observation or "", "grades": grades, "average": rounded_avg})
         snapshot = {"activities": activity_data, "students": student_data}
         self.db.run("INSERT INTO closed_bimesters(class_id,class_name,bimester,school_year,closed_at,snapshot) VALUES(?,?,?,?,?,?)", (class_id,class_name,bimester,school_year or "",datetime.now().strftime("%d/%m/%Y %H:%M"),json.dumps(snapshot,ensure_ascii=False)))
-        messagebox.showinfo("Bimestre fechado", "Registro do bimestre salvo para consulta. Você poderá encontrá-lo em 'Bimestres fechados'.")
+        self.db.run("DELETE FROM reopened_bimesters WHERE class_id=? AND bimester=?", (class_id, bimester))
+        messagebox.showinfo("Bimestre fechado", "Novo registro salvo. Os fechamentos anteriores continuam preservados no histórico.")
         self.show_closed_bimesters()
 
     def show_closed_bimesters(self):
         self.clear_content()
-        self.heading("Bimestres fechados", "Registros históricos para consulta. Cada fechamento preserva as notas daquele momento.")
+        self.heading("Bimestres fechados", "Consulte os registros anteriores ou restaure um bimestre para continuar os lançamentos.")
         records = self.db.all("SELECT id,class_name,bimester,school_year,closed_at FROM closed_bimesters ORDER BY id DESC")
         tree = self.make_tree(self.content, ("class", "bimester", "year", "date"), ("Turma", "Bimestre", "Ano letivo", "Fechado em"))
         for rid, cname, bim, year, closed in records:
@@ -987,7 +1012,27 @@ class App(ctk.CTk):
         bar.pack(fill="x", pady=8)
         ctk.CTkButton(bar, text="Consultar registro", command=lambda:self.view_closed_record(tree)).pack(side="left")
         ctk.CTkButton(bar, text="▤  PDF / Imprimir", command=lambda:self.print_selected_closed_record(tree)).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Restaurar bimestre", fg_color="#287a4b", hover_color="#1f603a", command=lambda:self.restore_closed_bimester(tree)).pack(side="left", padx=8)
         ctk.CTkButton(bar, text="Excluir registro selecionado", fg_color="#9b3030", hover_color="#7d2424", command=lambda:self.delete_closed_record(tree)).pack(side="left", padx=8)
+
+    def restore_closed_bimester(self, tree):
+        selected = tree.selection()
+        if not selected:
+            messagebox.showinfo("Restaurar bimestre", "Selecione um registro de fechamento primeiro.")
+            return
+        row = self.db.all("SELECT class_id,bimester,class_name FROM closed_bimesters WHERE id=?", (int(selected[0]),))
+        if not row:
+            return
+        class_id, bimester, class_name = row[0]
+        if not messagebox.askyesno("Restaurar bimestre",
+            f"Deseja reabrir o {bimester}º bimestre da turma {class_name}?\\n\\n"
+            "As notas, atividades e vistos atuais serão mantidos. O registro histórico não será apagado.",
+            parent=self):
+            return
+        self.db.run("INSERT INTO reopened_bimesters(class_id,bimester,reopened_at) VALUES(?,?,?) "
+                    "ON CONFLICT(class_id,bimester) DO UPDATE SET reopened_at=excluded.reopened_at",
+                    (class_id, bimester, datetime.now().strftime("%d/%m/%Y %H:%M")))
+        self.render_grades(class_id, bimester)
 
     def view_closed_record(self, tree):
         selected = tree.selection()
@@ -1068,21 +1113,21 @@ class App(ctk.CTk):
         story = [Paragraph("Prof.Control — Lista de notas finais", title_style),
                  Paragraph(f"Turma: {escape(str(class_name))}    |    {int(bimester)}º bimestre    |    Ano letivo: {escape(str(school_year or '—'))}", sub_style),
                  Paragraph(f"Registro fechado em: {escape(str(closed_at))}", sub_style), Spacer(1, 7*mm)]
-        data = [[Paragraph("ALUNO", name_style), Paragraph("NOTA FINAL", name_style), Paragraph("OBSERVAÇÃO", name_style)]]
+        data = [[Paragraph("ALUNO", name_style), Paragraph("OBSERVAÇÃO", name_style), Paragraph("NOTA FINAL", name_style)]]
         for student in snapshot.get("students", []):
             final_grade = student.get("average")
             grade_text = "—" if final_grade is None else str(int(Decimal(str(final_grade)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
             observation = escape(str(student.get("observation") or "")).replace("\n", "<br/>")
             data.append([Paragraph(escape(str(student.get("name", ""))), name_style),
-                         Paragraph(grade_text, ParagraphStyle("Grade", parent=name_style, alignment=TA_CENTER, fontSize=11)),
-                         Paragraph(observation if observation else "—", cell_style)])
-        table = Table(data, colWidths=[64*mm, 25*mm, 91*mm], repeatRows=1, hAlign="LEFT")
+                         Paragraph(observation if observation else "—", cell_style),
+                         Paragraph(grade_text, ParagraphStyle("Grade", parent=name_style, alignment=TA_CENTER, fontSize=11))])
+        table = Table(data, colWidths=[64*mm, 91*mm, 25*mm], repeatRows=1, hAlign="LEFT")
         table.setStyle(TableStyle([
             ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#E8EEF5")),
             ("TEXTCOLOR", (0,0), (-1,0), colors.HexColor("#17243A")),
             ("GRID", (0,0), (-1,-1), 0.45, colors.HexColor("#C8D1DC")),
             ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-            ("ALIGN", (1,1), (1,-1), "CENTER"),
+            ("ALIGN", (2,1), (2,-1), "CENTER"),
             ("LEFTPADDING", (0,0), (-1,-1), 7), ("RIGHTPADDING", (0,0), (-1,-1), 7),
             ("TOPPADDING", (0,0), (-1,-1), 7), ("BOTTOMPADDING", (0,0), (-1,-1), 7),
             ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#F7F9FC")]),
@@ -1117,7 +1162,7 @@ class App(ctk.CTk):
         row = tree.identify_row(event.y)
         if region != "cell" or not row or column not in activity_by_column:
             return
-        if self.db.all("SELECT COUNT(*) FROM closed_bimesters WHERE class_id=? AND bimester=?", (class_id, bimester))[0][0]:
+        if self.db.is_bimester_closed(class_id, bimester):
             return
         activity = activity_by_column[column]
         aid, _name, kind, _weight, max_vistos = activity
@@ -1146,8 +1191,9 @@ class App(ctk.CTk):
                     self.db.run("DELETE FROM grades WHERE activity_id=? AND student_id=?", (aid, int(row)))
                 elif kind == "visto":
                     number = int(raw)
-                    if number < 0 or number > max_vistos:
+                    if number < 0:
                         raise ValueError
+                    number = min(number, int(max_vistos))
                     self.db.run("INSERT INTO grades(activity_id,student_id,vistos) VALUES(?,?,?) ON CONFLICT(activity_id,student_id) DO UPDATE SET vistos=excluded.vistos,score=NULL", (aid, int(row), number))
                 else:
                     number = float(raw)
@@ -1192,7 +1238,7 @@ class App(ctk.CTk):
         editor.bind("<Tab>", commit)
 
     def edit_grade(self, tree, activities, class_id, bimester):
-        if self.db.all("SELECT COUNT(*) FROM closed_bimesters WHERE class_id=? AND bimester=?", (class_id,bimester))[0][0]:
+        if self.db.is_bimester_closed(class_id, bimester):
             messagebox.showwarning("Bimestre fechado", "Este bimestre está fechado. Consulte o registro histórico para visualizar as notas."); return
         selected=tree.selection()
         if not selected:
@@ -1213,7 +1259,8 @@ class App(ctk.CTk):
                 if not raw: raise ValueError
                 if activity[2]=='visto':
                     n=int(raw)
-                    if n<0 or n>activity[4]: raise ValueError
+                    if n<0: raise ValueError
+                    n=min(n,int(activity[4]))
                     self.db.run("INSERT INTO grades(activity_id,student_id,vistos) VALUES(?,?,?) ON CONFLICT(activity_id,student_id) DO UPDATE SET vistos=excluded.vistos,score=NULL",(activity[0],sid,n))
                 else:
                     n=float(raw)
