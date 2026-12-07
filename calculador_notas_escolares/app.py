@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.2.9"  # watermark and shortcut refresh
+APP_VERSION = "1.2.9"  # marca dágua e atualização de atalhos
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
