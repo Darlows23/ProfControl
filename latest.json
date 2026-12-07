@@ -1,6 +1,6 @@
 {
-  "version": "1.2.1",
-  "url": "",
-  "sha256": "",
-  "release_notes": "Atualização 1.2.2 temporariamente suspensa enquanto corrigimos o instalador automático. A versão instalada permanece funcionando normalmente."
-}
+  "version": "1.2.5",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.5/ProfControl_1.2.5_update.zip",
+  "sha256": "e884f9ba71707f1caaa151ea877c8f4a9d1f6adfd680b0715affddf01f05a2dd",
+  "release_notes": "Correção do ícone do atalho e atualização automática mais segura."
+}\n
