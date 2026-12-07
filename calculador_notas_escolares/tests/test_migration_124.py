@@ -3,11 +3,13 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP_DIR))
 import app as prof_app
+import updater as prof_updater
 
 
 class Migration124Tests(unittest.TestCase):
@@ -72,6 +74,29 @@ class Migration124Tests(unittest.TestCase):
             finally:
                 backup.close()
 
+
+    def test_updater_creates_verified_database_backup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            db_path = root / "notas_escolares.db"
+            with sqlite3.connect(db_path) as conn:
+                conn.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, value TEXT)")
+                conn.execute("INSERT INTO sample(value) VALUES('registro preservado')")
+            backup = prof_updater.create_pre_update_database_backup(db_path, root / "backups")
+            with sqlite3.connect(backup) as conn:
+                self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                self.assertEqual(conn.execute("SELECT value FROM sample").fetchone()[0], "registro preservado")
+
+    def test_updater_rejects_path_traversal_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "unsafe.zip"
+            staging = root / "stage"
+            with zipfile.ZipFile(archive, "w") as package:
+                package.writestr("../outside.txt", "não pode escapar")
+            with self.assertRaises(RuntimeError):
+                prof_updater.extract_and_validate(archive, staging)
+            self.assertFalse((root / "outside.txt").exists())
 
 if __name__ == "__main__":
     unittest.main()
