@@ -18,6 +18,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
+from PIL import Image
 
 APP_VERSION = "1.2.6"
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
@@ -25,6 +26,7 @@ GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 FONTS_DIR = APP_DIR / "fonts"
+ICON_PATH = APP_DIR / "profcontrol.ico"
 
 # Carrega as fontes privadas no Windows sem instalá-las permanentemente.
 def load_bundled_fonts():
@@ -240,6 +242,11 @@ class App(ctk.CTk):
         super().__init__()
         self.db = Database()
         self.title("Prof.Control — Controle de Notas Escolares")
+        if ICON_PATH.exists():
+            try:
+                self.iconbitmap(default=str(ICON_PATH))
+            except tk.TclError:
+                pass
         self.geometry("1500x900")
         self.minsize(1050, 650)
         # Maximiza automaticamente no Windows; o layout usa expansão proporcional.
@@ -554,7 +561,7 @@ class App(ctk.CTk):
         side = ctk.CTkFrame(self, width=270, corner_radius=0, fg_color="#17243A")
         side.grid(row=0, column=0, sticky="nsew")
         side.grid_propagate(False)
-        side.grid_rowconfigure(10, weight=1)
+        side.grid_rowconfigure(9, weight=1)
         ctk.CTkLabel(side, text="Prof.Control", text_color="#F4F7FB", font=ctk.CTkFont(family="KiriFont", size=24)).grid(row=0, column=0, padx=10, pady=(30, 10), sticky="ew")
         ctk.CTkLabel(side, text="GESTÃO DE NOTAS ESCOLARES", text_color="#9EADC2", font=ctk.CTkFont(size=10, weight="bold")).grid(row=1, column=0, padx=10, pady=(0, 28), sticky="ew")
         for i, (symbol, label, command) in enumerate([
@@ -569,6 +576,14 @@ class App(ctk.CTk):
             ctk.CTkButton(side, text=f"{symbol}   {label}", anchor="w", height=54, corner_radius=10,
                           fg_color="transparent", hover_color="#2B3D59", text_color="#E8EEF7",
                           font=ctk.CTkFont(size=15, weight="bold"), command=command).grid(row=i, column=0, padx=10, pady=5, sticky="ew")
+        self.sidebar_logo_image = None
+        if ICON_PATH.exists():
+            try:
+                logo_source = Image.open(ICON_PATH).convert("RGBA")
+                self.sidebar_logo_image = ctk.CTkImage(light_image=logo_source, dark_image=logo_source, size=(76, 76))
+                ctk.CTkLabel(side, text="", image=self.sidebar_logo_image).grid(row=9, column=0, padx=12, pady=(0, 8), sticky="s")
+            except Exception:
+                pass
         ctk.CTkLabel(side, text=f"VERSÃO {APP_VERSION}", text_color="#8292A9", font=ctk.CTkFont(size=12, weight="bold")).grid(row=10, column=0, padx=15, pady=18, sticky="s")
 
     def show_backup(self):
