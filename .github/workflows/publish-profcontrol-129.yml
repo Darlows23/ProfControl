@@ -3,7 +3,7 @@ name: Prof.Control 1.3.0 - publicar atualização automática
 on:
   push:
     branches:
-      - release/1.3.0-watermark-shortcut-fix
+      - release/1.2.9-watermark-shortcut-fix
 
 permissions:
   contents: write
