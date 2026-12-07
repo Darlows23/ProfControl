@@ -25,8 +25,10 @@ APP_VERSION = "1.2.7"
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
-FONTS_DIR = APP_DIR / "fonts"
-ICON_PATH = APP_DIR / "profcontrol.ico"
+# No PyInstaller em modo onedir, os arquivos --add-data ficam em _internal.
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
+FONTS_DIR = RESOURCE_DIR / "fonts"
+ICON_PATH = RESOURCE_DIR / "profcontrol.ico"
 
 # Carrega as fontes privadas no Windows sem instalá-las permanentemente.
 def load_bundled_fonts():
