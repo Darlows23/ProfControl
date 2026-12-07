@@ -2,7 +2,7 @@ name: Prof.Control 1.2.7 validation
 on:
   push:
     branches:
-      - release/1.2.7-work
+      - release/1.2.7-new-app-icon
   pull_request:
     branches:
       - main
