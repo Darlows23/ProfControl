@@ -105,9 +105,12 @@ class Migration124Tests(unittest.TestCase):
                 conn.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, value TEXT)")
                 conn.execute("INSERT INTO sample(value) VALUES('registro preservado')")
             backup = prof_updater.create_pre_update_database_backup(db_path, root / "backups")
-            with sqlite3.connect(backup) as conn:
+            conn = sqlite3.connect(backup)
+            try:
                 self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                 self.assertEqual(conn.execute("SELECT value FROM sample").fetchone()[0], "registro preservado")
+            finally:
+                conn.close()
 
     def test_updater_rejects_path_traversal_archive(self):
         with tempfile.TemporaryDirectory() as temp:
