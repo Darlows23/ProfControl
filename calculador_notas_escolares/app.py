@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.2.7"
+APP_VERSION = "1.2.8"
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
