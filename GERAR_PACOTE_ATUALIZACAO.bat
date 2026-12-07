@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Prof.Control - Gerar pacote de atualizacao 1.2.3
+title Prof.Control - Gerar pacote de atualizacao 1.2.4
 
 echo ==========================================
 echo   Prof.Control - Pacote de atualizacao
@@ -51,13 +51,13 @@ copy /Y "dist\ProfControlUpdater.exe" "dist\Prof.Control\ProfControlUpdater.exe"
 if errorlevel 1 goto erro
 
 echo [5/5] Gerando ZIP com os arquivos no formato esperado pelo atualizador...
-if exist "output\ProfControl_1.2.3_update.zip" del /q "output\ProfControl_1.2.3_update.zip"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path 'dist\Prof.Control\*' -DestinationPath 'output\ProfControl_1.2.3_update.zip' -CompressionLevel Optimal -Force"
+if exist "output\ProfControl_1.2.4_update.zip" del /q "output\ProfControl_1.2.4_update.zip"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path 'dist\Prof.Control\*' -DestinationPath 'output\ProfControl_1.2.4_update.zip' -CompressionLevel Optimal -Force"
 if errorlevel 1 goto erro
 
 echo.
 echo SUCESSO! Pacote criado em:
-echo output\ProfControl_1.2.3_update.zip
+echo output\ProfControl_1.2.4_update.zip
 echo.
 echo ATENCAO: teste primeiro em uma copia do banco e da instalacao.
 echo Depois publique o ZIP como arquivo de uma GitHub Release e atualize latest.json
