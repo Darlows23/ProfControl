@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - release/1.2.6-update-check-fix
-      - main
 
 permissions:
   contents: write
