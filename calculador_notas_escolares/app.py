@@ -656,26 +656,66 @@ class App(ctk.CTk):
             count = self.db.all("SELECT COUNT(*) FROM students WHERE class_id=?", (cid,))[0][0]
             self.class_tree.insert("", "end", iid=str(cid), values=(name, subject or "—", year or "—", count))
 
+    def class_form(self, title, values=None, class_id=None):
+        values = values or ("", "", "")
+        dialog = ctk.CTkToplevel(self)
+        dialog.title(title)
+        dialog.geometry("560x430")
+        dialog.minsize(560, 430)
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        ctk.CTkLabel(dialog, text=title, font=ctk.CTkFont(size=23, weight="bold"),
+                     text_color="#17243A").pack(pady=(24, 16))
+        form = ctk.CTkFrame(dialog, fg_color="transparent")
+        form.pack(fill="both", expand=True, padx=36)
+        fields = []
+        for label, value, hint in [
+            ("Nome da turma", values[0], "Ex.: 9º B"),
+            ("Ano letivo", values[1] or "", "Ex.: 2026"),
+            ("Matéria", values[2] or "", "Ex.: História")
+        ]:
+            ctk.CTkLabel(form, text=label, font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w", pady=(8, 4))
+            entry = ctk.CTkEntry(form, height=42, placeholder_text=hint, font=ctk.CTkFont(size=15))
+            entry.pack(fill="x", pady=(0, 6))
+            if value:
+                entry.insert(0, value)
+            fields.append(entry)
+        actions = ctk.CTkFrame(dialog, fg_color="transparent")
+        actions.pack(fill="x", padx=36, pady=(8, 24))
+        def save():
+            name, year, subject = [field.get().strip() for field in fields]
+            if not name:
+                self.show_notice("Campo obrigatório", "Informe o nome da turma.", parent=dialog)
+                fields[0].focus_set()
+                return
+            if class_id is None:
+                self.db.run("INSERT INTO classes(name, school_year, subject) VALUES(?,?,?)",
+                            (name, year, subject))
+            else:
+                self.db.run("UPDATE classes SET name=?, school_year=?, subject=? WHERE id=?",
+                            (name, year, subject, class_id))
+            dialog.destroy()
+            self.show_classes()
+        ctk.CTkButton(actions, text="Cancelar", height=44, fg_color="#64748B",
+                      hover_color="#475569", command=dialog.destroy).pack(side="left", expand=True, fill="x", padx=(0, 8))
+        ctk.CTkButton(actions, text="Salvar turma", height=44, font=ctk.CTkFont(size=15, weight="bold"),
+                      command=save).pack(side="left", expand=True, fill="x", padx=(8, 0))
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        self.center_dialog(dialog, self)
+        dialog.grab_set()
+        dialog.wait_window()
+
     def add_class(self):
-        name = simpledialog.askstring("Nova turma", "Nome da turma (ex.: 9º B):", parent=self)
-        if not name or not name.strip(): return
-        year = simpledialog.askstring("Ano letivo", "Ano letivo (opcional):", parent=self) or ""
-        subject = simpledialog.askstring("Matéria", "Matéria desta turma (opcional):", parent=self) or ""
-        self.db.run("INSERT INTO classes(name, school_year, subject) VALUES(?,?,?)", (name.strip(), year.strip(), subject.strip()))
-        self.show_classes()
+        self.class_form("Nova turma")
 
     def edit_class(self):
         selected = self.class_tree.selection()
         if not selected:
-            self.show_notice("Turmas", "Selecione uma turma primeiro."); return
+            self.show_notice("Turmas", "Selecione uma turma primeiro.")
+            return
         cid = int(selected[0])
         row = self.db.all("SELECT name, school_year, subject FROM classes WHERE id=?", (cid,))[0]
-        name = simpledialog.askstring("Editar turma", "Nome da turma:", initialvalue=row[0], parent=self)
-        if not name or not name.strip(): return
-        year = simpledialog.askstring("Editar ano letivo", "Ano letivo:", initialvalue=row[1] or "", parent=self)
-        subject = simpledialog.askstring("Editar matéria", "Matéria desta turma:", initialvalue=row[2] or "", parent=self)
-        self.db.run("UPDATE classes SET name=?, school_year=?, subject=? WHERE id=?", (name.strip(), (year or "").strip(), (subject or "").strip(), cid))
-        self.show_classes()
+        self.class_form("Editar turma", row, cid)
 
     def delete_class(self):
         selected = self.class_tree.selection()
