@@ -1,6 +1,6 @@
 {
-  "version": "1.2.7",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.7/ProfControl_1.2.7_update.zip",
-  "sha256": "d6767c47768c1489e3030beb05e69575a9c32cac806ee87fb64f9431bb330c4f",
-  "release_notes": "Correção da leitura do manifesto de atualização; monograma azul e branco no ícone e na barra lateral; backup e restauração reunidos em Configurações."
+  "version": "1.2.8",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.8/ProfControl_1.2.8_update.zip",
+  "sha256": "28b987c61c135d8a176967059e500a6261a470e6de3b200af6affb40df0502e8",
+  "release_notes": "Corrige o caminho do ícone no pacote PyInstaller; monograma visível na janela e na barra lateral."
 }
