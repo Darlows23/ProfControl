@@ -15,7 +15,8 @@ class Migration124Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             db_path = root / "legacy.db"
-            with sqlite3.connect(db_path) as conn:
+            conn = sqlite3.connect(db_path)
+            try:
                 conn.executescript("""
                     CREATE TABLE classes (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,6 +48,8 @@ class Migration124Tests(unittest.TestCase):
                     "INSERT INTO closed_bimesters(id,class_id,class_name,bimester,school_year,closed_at,snapshot) "
                     "VALUES(3,1,'9º B',1,'2026','01/12/2026',?)", (old_snapshot,)
                 )
+            finally:
+                conn.close()
 
             db = prof_app.Database(db_path)
             try:
