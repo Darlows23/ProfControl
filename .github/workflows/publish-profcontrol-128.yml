@@ -3,7 +3,7 @@ name: Prof.Control 1.2.8 - publicar atualização automática
 on:
   push:
     branches:
-      - release/1.2.8-monogram-branding
+      - release/1.2.8-icon-resource-path
 
 permissions:
   contents: write
