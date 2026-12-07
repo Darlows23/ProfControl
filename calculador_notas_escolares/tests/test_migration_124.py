@@ -1,0 +1,70 @@
+import json
+import sqlite3
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+APP_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(APP_DIR))
+import app as prof_app
+
+
+class Migration124Tests(unittest.TestCase):
+    def test_legacy_records_survive_additive_migration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            db_path = root / "legacy.db"
+            with sqlite3.connect(db_path) as conn:
+                conn.executescript("""
+                    CREATE TABLE classes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL,
+                        school_year TEXT DEFAULT ''
+                    );
+                    CREATE TABLE students (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        class_id INTEGER NOT NULL,
+                        name TEXT NOT NULL
+                    );
+                    CREATE TABLE closed_bimesters (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        class_id INTEGER NOT NULL,
+                        class_name TEXT NOT NULL,
+                        bimester INTEGER NOT NULL,
+                        school_year TEXT DEFAULT '',
+                        closed_at TEXT NOT NULL,
+                        snapshot TEXT NOT NULL
+                    );
+                """)
+                old_snapshot = json.dumps({
+                    "activities": [{"id": 4, "name": "Prova", "weight": 1, "kind": "regular"}],
+                    "students": [{"id": 8, "name": "Ana", "observation": "Registro antigo", "grades": {}, "average": 8}]
+                }, ensure_ascii=False)
+                conn.execute("INSERT INTO classes(id,name,school_year) VALUES(1,'9º B','2026')")
+                conn.execute("INSERT INTO students(id,class_id,name) VALUES(8,1,'Ana')")
+                conn.execute(
+                    "INSERT INTO closed_bimesters(id,class_id,class_name,bimester,school_year,closed_at,snapshot) "
+                    "VALUES(3,1,'9º B',1,'2026','01/12/2026',?)", (old_snapshot,)
+                )
+
+            db = prof_app.Database(db_path)
+            try:
+                self.assertEqual(db.all("SELECT id,name,school_year,subject FROM classes"), [(1, "9º B", "2026", "")])
+                self.assertEqual(db.all("SELECT id,class_id,name,observation FROM students"), [(8, 1, "Ana", "")])
+                stored = db.all("SELECT snapshot FROM closed_bimesters WHERE id=3")[0][0]
+                self.assertEqual(stored, old_snapshot)
+                self.assertEqual(db.all("SELECT value FROM app_settings WHERE key='professor_name'"), [])
+            finally:
+                db.conn.close()
+
+            backups = list((root / "backups").glob("ProfControl_pre_migracao_*.db"))
+            self.assertEqual(len(backups), 1)
+            with sqlite3.connect(backups[0]) as backup:
+                self.assertEqual(backup.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                columns = {row[1] for row in backup.execute("PRAGMA table_info(classes)")}
+                self.assertNotIn("subject", columns)
+
+
+if __name__ == "__main__":
+    unittest.main()
