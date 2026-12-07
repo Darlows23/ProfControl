@@ -1,0 +1,43 @@
+name: Prof.Control 1.2.9 validation
+on:
+  pull_request:
+    branches:
+      - main
+jobs:
+  validate-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r calculador_notas_escolares/requirements.txt
+          python -m pip install pyinstaller
+      - name: Compile and test
+        run: |
+          python -m compileall -q calculador_notas_escolares
+          python -m py_compile assets/create_icon.py
+          python assets/create_icon.py
+          python -m unittest discover -s calculador_notas_escolares/tests -v
+      - name: Verify watermark asset
+        run: |
+          python -c "from PIL import Image; im=Image.open('assets/profcontrol_watermark.png').convert('RGBA'); assert im.getbbox() is not None; assert im.getpixel((0,0))[3] == 0; print('Marca dágua PNG válida e transparente:', im.size)"
+      - name: Build application and updater
+        shell: cmd
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir --name "Prof.Control" --icon "assets\\profcontrol.ico" --collect-all customtkinter --collect-all reportlab --collect-all openpyxl --add-data "calculador_notas_escolares\\fonts;fonts" --add-data "assets\\profcontrol.ico;." --add-data "assets\\profcontrol_watermark.png;." --distpath dist --workpath build "calculador_notas_escolares\\app.py"
+          if errorlevel 1 exit /b 1
+          pyinstaller --noconfirm --clean --onefile --console --name "ProfControlUpdater" "calculador_notas_escolares\\updater.py"
+          if errorlevel 1 exit /b 1
+          copy /Y "dist\\ProfControlUpdater.exe" "dist\\Prof.Control\\ProfControlUpdater.exe"
+          if errorlevel 1 exit /b 1
+      - name: Verify package contents
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/Prof.Control/Prof.Control.exe")) { throw "Executável principal ausente." }
+          if (!(Test-Path "dist/Prof.Control/profcontrol_watermark.png")) { throw "Marca d'água não foi incluída no pacote." }
+          if (!(Test-Path "dist/Prof.Control/ProfControlUpdater.exe")) { throw "Atualizador ausente." }
+          Write-Host "Aplicativo, marca d'água e atualizador presentes."
