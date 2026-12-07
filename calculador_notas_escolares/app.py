@@ -345,6 +345,56 @@ class App(ctk.CTk):
                     )
         self.destroy()
 
+    def center_dialog(self, dialog, owner=None):
+        dialog.update_idletasks()
+        x = max(0, (dialog.winfo_screenwidth() - dialog.winfo_width()) // 2)
+        y = max(0, (dialog.winfo_screenheight() - dialog.winfo_height()) // 2)
+        dialog.geometry(f"+{x}+{y}")
+
+    def ensure_teacher_name(self):
+        row = self.db.all("SELECT value FROM app_settings WHERE key=?", ("professor_name",))
+        if not row or not row[0][0].strip():
+            self.edit_professor_name(first_setup=True)
+
+    def edit_professor_name(self, first_setup=False):
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Identificação do professor")
+        dialog.geometry("540x250")
+        dialog.transient(self)
+        ctk.CTkLabel(dialog, text="Nome do professor", font=ctk.CTkFont(size=22, weight="bold")).pack(pady=(22, 8))
+        ctk.CTkLabel(dialog, text="Este nome aparecerá nos novos fechamentos e PDFs.", font=ctk.CTkFont(size=15)).pack(pady=4)
+        entry = ctk.CTkEntry(dialog, width=420, height=42, placeholder_text="Nome completo")
+        entry.pack(pady=12)
+        row = self.db.all("SELECT value FROM app_settings WHERE key=?", ("professor_name",))
+        if row:
+            entry.insert(0, row[0][0])
+        def save():
+            name = entry.get().strip()
+            if not name:
+                return
+            self.db.run("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", ("professor_name", name))
+            dialog.destroy()
+        ctk.CTkButton(dialog, text="Salvar", width=160, height=42, command=save).pack(pady=10)
+        dialog.protocol("WM_DELETE_WINDOW", lambda: dialog.destroy() if not first_setup else None)
+        self.center_dialog(dialog, self)
+        dialog.grab_set()
+        dialog.wait_window()
+        if first_setup:
+            check = self.db.all("SELECT value FROM app_settings WHERE key=?", ("professor_name",))
+            if not check or not check[0][0].strip():
+                self.after(300, lambda: self.edit_professor_name(first_setup=True))
+
+    def show_settings(self):
+        self.clear_content()
+        self.heading("Configurações", "Dados de identificação dos próximos fechamentos.")
+        row = self.db.all("SELECT value FROM app_settings WHERE key=?", ("professor_name",))
+        current = row[0][0] if row else "Não informado"
+        panel = ctk.CTkFrame(self.content, corner_radius=12)
+        panel.pack(fill="x", pady=12)
+        ctk.CTkLabel(panel, text="Professor responsável", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(18, 4))
+        ctk.CTkLabel(panel, text=current, font=ctk.CTkFont(size=16)).pack(anchor="w", padx=18, pady=4)
+        ctk.CTkButton(panel, text="Editar nome do professor", command=self.edit_professor_name).pack(anchor="w", padx=18, pady=(8, 18))
+
     def confirm_action(self, title, message, parent=None, confirm_text="Confirmar", danger=False):
         """Confirmações maiores, legíveis e consistentes com a identidade visual."""
         owner = parent or self
