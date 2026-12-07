@@ -87,6 +87,56 @@ def extract_and_validate(archive: Path, staging: Path) -> None:
         raise RuntimeError("Pacote inválido: pasta _internal não encontrada.")
 
 
+
+def refresh_shortcuts(exe_path: Path, work_dir: Path) -> None:
+    """Atualiza o ícone dos atalhos existentes no Desktop e no Menu Iniciar."""
+    script = work_dir / "refresh_profcontrol_shortcuts.ps1"
+    script.write_text(r'''
+param([string]$TargetExe)
+$target = [System.IO.Path]::GetFullPath($TargetExe)
+$shell = New-Object -ComObject WScript.Shell
+$folders = @(
+    [Environment]::GetFolderPath("Desktop"),
+    [Environment]::GetFolderPath("Programs")
+)
+$updated = 0
+foreach ($folder in $folders) {
+    if (-not (Test-Path -LiteralPath $folder)) { continue }
+    Get-ChildItem -LiteralPath $folder -Filter "*.lnk" -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+        try {
+            $link = $shell.CreateShortcut($_.FullName)
+            if ($link.TargetPath -and ([System.IO.Path]::GetFullPath($link.TargetPath) -ieq $target)) {
+                $link.IconLocation = "$target,0"
+                $link.Save()
+                $updated++
+            }
+        } catch {}
+    }
+}
+if ($updated -eq 0) {
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    $shortcutPath = Join-Path $desktop "Prof.Control.lnk"
+    $link = $shell.CreateShortcut($shortcutPath)
+    $link.TargetPath = $target
+    $link.WorkingDirectory = Split-Path -Parent $target
+    $link.IconLocation = "$target,0"
+    $link.Save()
+}
+''', encoding="utf-8")
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-File", str(script), str(exe_path)],
+            capture_output=True, text=True, timeout=45
+        )
+        if result.returncode != 0:
+            print("Aviso: não foi possível atualizar os atalhos:", result.stderr[-1000:])
+    except Exception as exc:
+        print(f"Aviso: atualização do programa concluída, mas o atalho não foi atualizado: {exc}")
+    finally:
+        script.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pid", type=int, required=True)
@@ -125,6 +175,10 @@ def main():
             raise RuntimeError("Executável não encontrado ou vazio após a atualização.")
         if not (install_dir / "_internal").is_dir():
             raise RuntimeError("Arquivos internos não encontrados após a atualização.")
+
+        # Atualiza os atalhos existentes para que o Windows use o ícone do novo EXE.
+        # A falha nesta etapa não desfaz uma instalação válida nem toca no banco.
+        refresh_shortcuts(exe, staging)
 
         subprocess.Popen([str(exe)], cwd=str(install_dir))
         try:
