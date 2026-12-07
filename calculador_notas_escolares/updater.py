@@ -97,7 +97,10 @@ $target = [System.IO.Path]::GetFullPath($TargetExe)
 $shell = New-Object -ComObject WScript.Shell
 $folders = @(
     [Environment]::GetFolderPath("Desktop"),
-    [Environment]::GetFolderPath("Programs")
+    [Environment]::GetFolderPath("Programs"),
+    (Join-Path $env:APPDATA "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"),
+    [Environment]::GetFolderPath("CommonDesktopDirectory"),
+    [Environment]::GetFolderPath("CommonPrograms")
 )
 $updated = 0
 foreach ($folder in $folders) {
@@ -113,6 +116,10 @@ foreach ($folder in $folders) {
         } catch {}
     }
 }
+try {
+    Add-Type -Namespace Win32 -Name Shell -MemberDefinition '[System.Runtime.InteropServices.DllImport("shell32.dll")] public static extern void SHChangeNotify(int eventId, uint flags, System.IntPtr item1, System.IntPtr item2);'
+    [Win32.Shell]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+} catch {}
 if ($updated -eq 0) {
     $desktop = [Environment]::GetFolderPath("Desktop")
     $shortcutPath = Join-Path $desktop "Prof.Control.lnk"
