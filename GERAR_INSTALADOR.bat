@@ -36,6 +36,7 @@ mkdir output
 echo [3/4] Empacotando aplicativo...
 pyinstaller --noconfirm --clean --windowed --onedir ^
  --name "Prof.Control" ^
+ --icon "assets\profcontrol.ico" ^
  --collect-all customtkinter ^
  --collect-all reportlab ^
  --collect-all openpyxl ^
