@@ -430,8 +430,12 @@ class App(ctk.CTk):
         owner = parent or self
         dialog = ctk.CTkToplevel(owner)
         dialog.title(title)
-        dialog.geometry("580x310")
-        dialog.minsize(460, 270)
+        message_lines = max(1, len(str(message).splitlines()))
+        longest_line = max((len(line) for line in str(message).splitlines()), default=40)
+        dialog_width = min(760, max(500, int(longest_line * 8) + 100))
+        dialog_height = min(560, max(290, 205 + message_lines * 24))
+        dialog.geometry(f"{dialog_width}x{dialog_height}")
+        dialog.minsize(500, 290)
         dialog.transient(owner)
         dialog.grab_set()
         result = {"confirmed": False}
@@ -450,6 +454,7 @@ class App(ctk.CTk):
         ctk.CTkButton(actions, text=confirm_text, height=46, font=ctk.CTkFont(size=15, weight="bold"), fg_color="#B54735" if danger else "#287A4B", hover_color="#923B2D" if danger else "#1F603A", command=lambda: finish(True)).pack(side="left", expand=True, fill="x", padx=(8, 0))
         dialog.protocol("WM_DELETE_WINDOW", lambda: finish(False))
         dialog.bind("<Escape>", lambda _event: finish(False))
+        self.center_dialog(dialog, owner)
         dialog.wait_window()
         return result["confirmed"]
 
