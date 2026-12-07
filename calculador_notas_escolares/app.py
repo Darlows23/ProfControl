@@ -268,7 +268,7 @@ class App(ctk.CTk):
     def show_update_notice(self, version, notes):
         if not self.winfo_exists():
             return
-        messagebox.showinfo("Atualização disponível",
+        self.show_notice("Atualização disponível",
             f"A versão {version} está disponível.\n\nO Prof.Control fará o download em segundo plano e aplicará a atualização quando você fechar o programa.\n\n"
             f"Novidades: {notes or 'Melhorias e correções.'}", parent=self)
         threading.Thread(target=self.download_update, daemon=True).start()
@@ -296,7 +296,7 @@ class App(ctk.CTk):
                 "A atualização foi baixada e validada. Ela será instalada quando você fechar o Prof.Control.", parent=self))
         except Exception as exc:
             error_text = str(exc)
-            self.after(0, lambda msg=error_text: messagebox.showwarning("Atualização não concluída",
+            self.after(0, lambda msg=error_text: self.show_notice("Atualização não concluída",
                 f"Não foi possível preparar a atualização. O programa continuará funcionando normalmente.\n\n{msg}", parent=self))
 
     def close_app(self):
@@ -394,6 +394,36 @@ class App(ctk.CTk):
         ctk.CTkLabel(panel, text="Professor responsável", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(18, 4))
         ctk.CTkLabel(panel, text=current, font=ctk.CTkFont(size=16)).pack(anchor="w", padx=18, pady=4)
         ctk.CTkButton(panel, text="Editar nome do professor", command=self.edit_professor_name).pack(anchor="w", padx=18, pady=(8, 18))
+
+    def show_notice(self, title, message, parent=None):
+        import textwrap
+        owner = parent or self
+        dialog = ctk.CTkToplevel(owner)
+        dialog.title(title)
+        dialog.transient(owner)
+        dialog.resizable(False, False)
+        title_text = str(title).lower()
+        if any(word in title_text for word in ("erro", "inválido", "falha")):
+            symbol, accent = "✕", "#B54735"
+        elif any(word in title_text for word in ("atenção", "aviso", "pendente", "fechado")):
+            symbol, accent = "⚠", "#B7791F"
+        else:
+            symbol, accent = "✓", "#287A4B"
+        wrapped = "\n".join(textwrap.fill(line, width=68) if line else "" for line in str(message).splitlines())
+        lines = max(1, len(wrapped.splitlines()))
+        longest = max((len(line) for line in wrapped.splitlines()), default=35)
+        width = min(760, max(480, int(longest * 8) + 100))
+        height = min(620, max(240, 175 + lines * 25))
+        ctk.CTkLabel(dialog, text=symbol, text_color=accent, font=ctk.CTkFont(size=38, weight="bold")).pack(pady=(18, 2))
+        ctk.CTkLabel(dialog, text=title, text_color="#17243A", font=ctk.CTkFont(size=22, weight="bold")).pack(pady=(0, 8))
+        ctk.CTkLabel(dialog, text=wrapped, justify="center", font=ctk.CTkFont(size=16), wraplength=width-60).pack(fill="both", expand=True, padx=28, pady=8)
+        ctk.CTkButton(dialog, text="OK", width=150, height=42, fg_color=accent, hover_color=accent, font=ctk.CTkFont(size=15), command=dialog.destroy).pack(pady=(8, 18))
+        dialog.geometry(f"{width}x{height}")
+        self.center_dialog(dialog, owner)
+        dialog.grab_set()
+        dialog.bind("<Return>", lambda _e: dialog.destroy())
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        dialog.wait_window()
 
     def confirm_action(self, title, message, parent=None, confirm_text="Confirmar", danger=False):
         """Confirmações maiores, legíveis e consistentes com a identidade visual."""
@@ -498,7 +528,7 @@ class App(ctk.CTk):
                 if check != "ok" or not required.issubset(tables):
                     raise ValueError("O arquivo não parece ser um backup válido do Prof.Control.")
             except Exception as exc:
-                messagebox.showerror("Não foi possível restaurar", str(exc), parent=self)
+                self.show_notice("Não foi possível restaurar", str(exc), parent=self)
                 return
             if not self.confirm_action("Confirmar restauração",
                     "A restauração substituirá os dados atuais. Será criado um backup automático do estado atual. Continuar?",
