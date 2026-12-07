@@ -83,6 +83,18 @@ class Database:
         self.conn = sqlite3.connect(self.path)
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.last_backup_day = None
+        # Cópia pontual anterior às migrações de esquema da versão 1.2.4.
+        if self.path.exists() and self.path.stat().st_size > 0:
+            BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+            migration_backup = BACKUP_DIR / f"ProfControl_pre_migracao_{datetime.now():%Y%m%d_%H%M%S_%f}.db"
+            backup_conn = sqlite3.connect(migration_backup)
+            try:
+                self.conn.backup(backup_conn)
+                check = backup_conn.execute("PRAGMA integrity_check").fetchone()
+                if not check or check[0] != "ok":
+                    raise RuntimeError("Não foi possível validar o backup anterior à migração.")
+            finally:
+                backup_conn.close()
         self.create_tables()
 
     def automatic_backup(self):
