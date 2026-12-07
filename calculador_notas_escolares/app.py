@@ -83,18 +83,31 @@ class Database:
         self.conn = sqlite3.connect(self.path)
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.last_backup_day = None
-        # Cópia pontual anterior às migrações de esquema da versão 1.2.4.
+        # Só cria uma cópia extra quando este banco realmente precisa de migração.
         if self.path.exists() and self.path.stat().st_size > 0:
-            BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-            migration_backup = BACKUP_DIR / f"ProfControl_pre_migracao_{datetime.now():%Y%m%d_%H%M%S_%f}.db"
-            backup_conn = sqlite3.connect(migration_backup)
-            try:
-                self.conn.backup(backup_conn)
-                check = backup_conn.execute("PRAGMA integrity_check").fetchone()
-                if not check or check[0] != "ok":
-                    raise RuntimeError("Não foi possível validar o backup anterior à migração.")
-            finally:
-                backup_conn.close()
+            existing_tables = {row[0] for row in self.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )}
+            needs_migration = False
+            if "classes" in existing_tables:
+                class_columns = {row[1] for row in self.conn.execute("PRAGMA table_info(classes)")}
+                needs_migration = "subject" not in class_columns
+            if "students" in existing_tables:
+                student_columns = {row[1] for row in self.conn.execute("PRAGMA table_info(students)")}
+                needs_migration = needs_migration or "observation" not in student_columns
+            needs_migration = needs_migration or "app_settings" not in existing_tables
+            if needs_migration:
+                migration_backup_dir = self.path.parent / "backups"
+                migration_backup_dir.mkdir(parents=True, exist_ok=True)
+                migration_backup = migration_backup_dir / f"ProfControl_pre_migracao_{datetime.now():%Y%m%d_%H%M%S_%f}.db"
+                backup_conn = sqlite3.connect(migration_backup)
+                try:
+                    self.conn.backup(backup_conn)
+                    check = backup_conn.execute("PRAGMA integrity_check").fetchone()
+                    if not check or check[0] != "ok":
+                        raise RuntimeError("Não foi possível validar o backup anterior à migração.")
+                finally:
+                    backup_conn.close()
         self.create_tables()
 
     def automatic_backup(self):
