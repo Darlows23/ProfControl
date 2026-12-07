@@ -19,6 +19,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r calculador_notas_escolares/requirements.txt
       - name: Compile Python files
-        run: python -m compileall -q calculador_notas_escolares
+        run: |
+          python -m compileall -q calculador_notas_escolares
+          python -m py_compile assets/create_icon.py
+      - name: Generate and validate Windows icon
+        run: |
+          python assets/create_icon.py
+          python -c "from PIL import Image; im=Image.open('assets/profcontrol.ico'); assert im.format == 'ICO'; print('Ícone ICO válido:', im.size)"
       - name: Test preservation of legacy records
         run: python -m unittest discover -s calculador_notas_escolares/tests -v
