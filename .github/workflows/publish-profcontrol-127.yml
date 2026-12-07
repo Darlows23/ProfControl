@@ -3,7 +3,7 @@ name: Prof.Control 1.2.7 - publicar atualização automática
 on:
   push:
     branches:
-      - release/1.2.7-update-check-fix
+      - release/1.2.7-monogram-branding
       - main
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
       - name: Compilar aplicativo
         shell: cmd
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name "Prof.Control" --icon "assets\profcontrol.ico" --collect-all customtkinter --collect-all reportlab --collect-all openpyxl --add-data "calculador_notas_escolares\fonts;fonts" --distpath dist --workpath build "calculador_notas_escolares\app.py"
+          pyinstaller --noconfirm --clean --windowed --onedir --name "Prof.Control" --icon "assets\profcontrol.ico" --collect-all customtkinter --collect-all reportlab --collect-all openpyxl --add-data "calculador_notas_escolares\fonts;fonts" --add-data "assets\profcontrol.ico;." --distpath dist --workpath build "calculador_notas_escolares\app.py"
           if errorlevel 1 exit /b 1
           pyinstaller --noconfirm --clean --onefile --console --name "ProfControlUpdater" "calculador_notas_escolares\updater.py"
           if errorlevel 1 exit /b 1
@@ -62,7 +62,7 @@ jobs:
           tag_name: v1.2.7
           name: Prof.Control 1.2.7
           body: |
-            Correção do ícone do atalho aplicada pelo atualizador automático.
+            Novo monograma Prof.Control azul e branco no ícone da janela, nos atalhos do Windows e na barra lateral do aplicativo.
             O atualizador cria backup validado do banco, preserva a instalação anterior para recuperação e atualiza os atalhos do Windows.
           files: output/ProfControl_1.2.7_update.zip
           make_latest: true
