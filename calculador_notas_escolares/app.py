@@ -291,7 +291,7 @@ class App(ctk.CTk):
                         "Pragma": "no-cache"
                     }
                     request = urllib.request.Request(source, headers=headers)
-                    with urllib.request.urlopen(request, timeout=15) as response:
+                    with urllib.request.urlopen(request, timeout=20) as response:
                         payload = response.read()
                     if "api.github.com" in source:
                         api_data = json.loads(payload.decode("utf-8"))
