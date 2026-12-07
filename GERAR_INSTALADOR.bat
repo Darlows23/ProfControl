@@ -43,6 +43,7 @@ pyinstaller --noconfirm --clean --windowed --onedir ^
  --collect-all reportlab ^
  --collect-all openpyxl ^
  --add-data "calculador_notas_escolares\fonts;fonts" ^
+ --add-data "assets\profcontrol.ico;." ^
  --distpath dist --workpath build ^
  "calculador_notas_escolares\app.py"
 if errorlevel 1 goto erro
