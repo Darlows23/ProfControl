@@ -1,19 +1,19 @@
-"""Auxiliar de atualização do Prof.Control. Executado após o fechamento do app."""
+"""Auxiliar de atualização do Prof.Control. Executado de uma pasta externa à instalação."""
 import argparse
+import ctypes
 import shutil
 import sqlite3
 import subprocess
 import tempfile
 import zipfile
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 def create_pre_update_database_backup(db_path: Path, backup_dir: Path) -> Path:
-    """Cria e valida um backup independente; falha impede a atualização."""
+    """Cria e valida um backup independente; falha impede qualquer troca de arquivos."""
     if not db_path.is_file() or db_path.stat().st_size == 0:
         raise RuntimeError(f"Banco de dados não encontrado ou vazio: {db_path}")
-
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     final_path = backup_dir / f"ProfControl_pre_atualizacao_{stamp}.db"
@@ -30,12 +30,9 @@ def create_pre_update_database_backup(db_path: Path, backup_dir: Path) -> Path:
         destination = None
         source.close()
         source = None
-
         if not temp_path.is_file() or temp_path.stat().st_size == 0:
             raise RuntimeError("O arquivo de backup ficou vazio.")
         temp_path.replace(final_path)
-
-        # Validação adicional após gravar o arquivo definitivo.
         with sqlite3.connect(final_path.as_uri() + "?mode=ro", uri=True, timeout=30) as verify:
             check = verify.execute("PRAGMA integrity_check").fetchone()
             if not check or check[0] != "ok":
@@ -49,6 +46,42 @@ def create_pre_update_database_backup(db_path: Path, backup_dir: Path) -> Path:
         temp_path.unlink(missing_ok=True)
         final_path.unlink(missing_ok=True)
         raise
+
+
+def wait_for_app(pid: int) -> None:
+    """Aguarda o fechamento do processo principal sem encerrá-lo à força."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    process = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if not process:
+        return
+    try:
+        result = kernel32.WaitForSingleObject(ctypes.c_void_p(process), 120000)
+        if result != 0:
+            raise RuntimeError("O Prof.Control ainda está aberto. Atualização cancelada.")
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(process))
+
+
+def extract_and_validate(archive: Path, staging: Path) -> None:
+    """Extrai normalizando separadores Windows e bloqueando caminhos fora do staging."""
+    with zipfile.ZipFile(archive) as zf:
+        for member in zf.infolist():
+            normalized = member.filename.replace("\\", "/")
+            rel = PurePosixPath(normalized)
+            if rel.is_absolute() or not rel.parts or any(part in ("..", "") for part in rel.parts):
+                raise RuntimeError("Pacote contém caminho inválido.")
+            target = staging.joinpath(*rel.parts)
+            if member.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(member) as src, target.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+    if not (staging / "Prof.Control.exe").is_file():
+        raise RuntimeError("Pacote inválido: Prof.Control.exe não está na raiz do ZIP.")
+    if not (staging / "_internal").is_dir():
+        raise RuntimeError("Pacote inválido: pasta _internal não encontrada.")
 
 
 def main():
@@ -67,70 +100,43 @@ def main():
     if not install_dir.is_dir() or not archive.is_file():
         raise SystemExit("Pasta de instalação ou pacote de atualização inválido.")
 
-    # Aguarda o encerramento normal do processo principal, sem encerrá-lo à força.
-    import ctypes
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.OpenProcess.restype = ctypes.c_void_p
-    process = kernel32.OpenProcess(0x00100000, False, args.pid)  # SYNCHRONIZE
-    if process:
-        try:
-            wait_result = kernel32.WaitForSingleObject(ctypes.c_void_p(process), 120000)
-            if wait_result != 0:
-                raise RuntimeError("O Prof.Control ainda está aberto. Atualização cancelada.")
-        finally:
-            kernel32.CloseHandle(ctypes.c_void_p(process))
-
-    # Ponto obrigatório de segurança: nenhum arquivo do programa é substituído
-    # antes que o banco tenha sido copiado e validado com sucesso.
-    database_backup = create_pre_update_database_backup(db_path, backup_dir)
-    print(f"Backup do banco concluído e validado: {database_backup}")
-
-    backup = install_dir.parent / (install_dir.name + "_backup_update")
-    staging = Path(tempfile.mkdtemp(prefix="profcontrol_update_"))
+    staging = Path(tempfile.mkdtemp(prefix="profcontrol_update_stage_"))
+    backup = install_dir.parent / f"{install_dir.name}_backup_{datetime.now():%Y%m%d_%H%M%S_%f}"
+    moved_old_install = False
     try:
-        with zipfile.ZipFile(archive) as zf:
-            for member in zf.infolist():
-                target = (staging / member.filename).resolve()
-                if staging.resolve() not in target.parents and target != staging.resolve():
-                    raise RuntimeError("Pacote contém caminho inválido.")
-            zf.extractall(staging)
+        wait_for_app(args.pid)
+        # O banco é validado e salvo antes de qualquer alteração na pasta do programa.
+        database_backup = create_pre_update_database_backup(db_path, backup_dir)
+        print(f"Backup do banco concluído e validado: {database_backup}")
 
-        # O ZIP de release contém os arquivos do diretório onedir diretamente.
-        if backup.exists():
-            shutil.rmtree(backup)
-        shutil.copytree(install_dir, backup)
-        for item in staging.iterdir():
-            target = install_dir / item.name
-            if target.is_dir():
-                if target.exists():
-                    shutil.rmtree(target)
-                shutil.copytree(item, target)
-            else:
-                shutil.copy2(item, target)
+        extract_and_validate(archive, staging)
+
+        # O auxiliar está em %LOCALAPPDATA%\\Prof.Control\\updates, fora da pasta
+        # que será renomeada. Isso evita bloquear a substituição no Windows.
+        install_dir.rename(backup)
+        moved_old_install = True
+        shutil.copytree(staging, install_dir)
+
         exe = install_dir / "Prof.Control.exe"
-        if not exe.exists():
-            raise RuntimeError("Executável não encontrado após atualização.")
+        if not exe.is_file() or exe.stat().st_size == 0:
+            raise RuntimeError("Executável não encontrado ou vazio após a atualização.")
+        if not (install_dir / "_internal").is_dir():
+            raise RuntimeError("Arquivos internos não encontrados após a atualização.")
+
         subprocess.Popen([str(exe)], cwd=str(install_dir))
-    except Exception as exc:
-        if backup.exists():
-            if install_dir.exists():
-                shutil.rmtree(install_dir)
-            shutil.copytree(backup, install_dir)
-        current_exe = install_dir / "Prof.Control.exe"
-        if current_exe.exists():
-            try:
-                subprocess.Popen([str(current_exe)], cwd=str(install_dir))
-            except Exception:
-                pass
-        raise RuntimeError(
-            f"Atualização cancelada. O backup do banco foi preservado em {database_backup}. Motivo: {exc}"
-        ) from exc
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
         try:
             archive.unlink()
         except OSError:
             pass
+        print(f"Atualização concluída. Instalação anterior preservada em: {backup}")
+    except Exception as exc:
+        if moved_old_install and backup.exists():
+            if install_dir.exists():
+                shutil.rmtree(install_dir, ignore_errors=True)
+            backup.rename(install_dir)
+        raise RuntimeError(f"Atualização cancelada. A instalação anterior foi preservada. Motivo: {exc}") from exc
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 if __name__ == "__main__":
