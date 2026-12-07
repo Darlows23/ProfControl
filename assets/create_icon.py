@@ -1,56 +1,48 @@
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-SIZE = 512
+SIZE = 768
 SCALE = 3
 canvas = Image.new("RGBA", (SIZE * SCALE, SIZE * SCALE), (0, 0, 0, 0))
 d = ImageDraw.Draw(canvas)
 
-def p(points):
-    return [(int(x * SCALE), int(y * SCALE)) for x, y in points]
+def box(values):
+    return tuple(int(v * SCALE) for v in values)
 
-def rounded(box, radius, fill, outline=None, width=1):
-    b = tuple(int(v * SCALE) for v in box)
-    d.rounded_rectangle(b, radius=int(radius * SCALE), fill=fill, outline=outline,
-                        width=max(1, int(width * SCALE)))
+def polygon(points, fill):
+    d.polygon([(int(x*SCALE), int(y*SCALE)) for x,y in points], fill=fill)
 
-# Fundo azul-marinho, com margem para o recorte do ícone do Windows.
-rounded((18, 18, 494, 494), 104, "#17243A")
-# Prancheta de chamada/lista ao fundo.
-rounded((292, 62, 432, 270), 24, "#F8F7F1", outline="#D9DFE8", width=5)
-rounded((328, 48, 396, 82), 13, "#D6A84B")
-d.line(p([(322, 112), (403, 112)]), fill="#D6A84B", width=7*SCALE)
-for y in (151, 194, 237):
-    rounded((316, y-12, 340, y+12), 6, "#E7C36E")
-    d.line(p([(321, y), (328, y+7), (338, y-7)]), fill="#17243A", width=5*SCALE)
-    d.line(p([(352, y), (405, y)]), fill="#AAB4C2", width=6*SCALE)
+def rounded(values, radius, fill):
+    d.rounded_rectangle(box(values), radius=int(radius*SCALE), fill=fill)
 
-# Livro aberto: duas páginas claras, com contorno azul profundo.
-d.polygon(p([(72, 250), (205, 220), (255, 246), (255, 420), (202, 388), (72, 414)]),
-          fill="#F8F7F1")
-d.polygon(p([(255, 246), (306, 220), (440, 250), (440, 414), (308, 388), (255, 420)]),
-          fill="#FFFFFF")
-d.line(p([(72, 250), (205, 220), (255, 246), (306, 220), (440, 250)]),
-       fill="#D6A84B", width=9*SCALE, joint="curve")
-d.line(p([(72, 414), (202, 388), (255, 420), (308, 388), (440, 414)]),
-       fill="#D6A84B", width=9*SCALE, joint="curve")
-d.line(p([(255, 246), (255, 420)]), fill="#D6A84B", width=8*SCALE)
-# Linhas discretas nas páginas.
-for y, x1, x2 in [(292, 104, 211), (326, 100, 214), (360, 96, 218)]:
-    d.line(p([(x1, y), (x2, y-17)]), fill="#B8C2CF", width=5*SCALE)
-for y, x1, x2 in [(292, 299, 407), (326, 296, 410), (360, 292, 414)]:
-    d.line(p([(x1, y-17), (x2, y)]), fill="#B8C2CF", width=5*SCALE)
+NAVY = "#071A52"
+BLUE = "#1689F5"
+WHITE = "#F7FAFF"
+# Rounded navy tile with restrained blue depth.
+rounded((12, 12, 756, 756), 150, NAVY)
+# Monogram P: solid white letterform, with a clean navy counter.
+rounded((250, 150, 570, 435), 105, WHITE)
+rounded((250, 150, 365, 610), 18, WHITE)
+rounded((350, 245, 480, 350), 45, NAVY)
+# Three compact performance bars inside the P.
+rounded((368, 290, 395, 337), 7, BLUE)
+rounded((407, 265, 434, 337), 7, BLUE)
+rounded((446, 238, 473, 337), 7, BLUE)
+# Open book, layered over the lower stem of the P.
+polygon([(115, 445), (230, 420), (380, 490), (380, 625), (230, 570), (115, 595)], WHITE)
+polygon([(380, 490), (535, 420), (653, 445), (653, 595), (535, 570), (380, 625)], WHITE)
+# Subtle page folds and the central binding.
+polygon([(115, 445), (230, 420), (380, 490), (380, 515), (230, 465), (115, 480)], "#DCE8F8")
+polygon([(380, 490), (535, 420), (653, 445), (653, 480), (535, 465), (380, 515)], "#EAF1FC")
+d.line([(380*SCALE, 490*SCALE), (380*SCALE, 625*SCALE)], fill="#B9D0F0", width=7*SCALE)
+# Blue lower edge and bookmark.
+polygon([(105, 600), (230, 580), (380, 630), (530, 580), (663, 600), (663, 625), (530, 608), (380, 660), (230, 608), (105, 625)], BLUE)
+polygon([(355, 635), (405, 635), (405, 700), (380, 680), (355, 700)], BLUE)
 
-# Lápis dourado em diagonal, com ponta escura e borracha.
-d.polygon(p([(96, 180), (126, 151), (366, 391), (336, 421)]), fill="#D6A84B")
-d.polygon(p([(96, 180), (126, 151), (145, 170), (115, 200)]), fill="#F0D18A")
-d.polygon(p([(96, 180), (115, 200), (83, 213)]), fill="#F3E6C7")
-d.polygon(p([(83, 213), (96, 180), (115, 200)]), fill="#17243A")
-d.polygon(p([(336, 421), (366, 391), (382, 407), (352, 437)]), fill="#F3E6C7")
-d.line(p([(126, 151), (366, 391)]), fill="#FFF0C9", width=5*SCALE)
-
-# Redimensionamento com antialias e geração do ICO em vários tamanhos.
-canvas = canvas.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
-out = Path(__file__).with_name("profcontrol.ico")
-canvas.save(out, format="ICO", sizes=[(256,256), (128,128), (64,64), (48,48), (32,32), (16,16)])
-print(f"Ícone Prof.Control criado: {out}")
+# Export crisp PNG and multi-resolution Windows icon.
+icon = canvas.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+assets = Path(__file__).resolve().parent
+icon.save(assets / "profcontrol.png", optimize=True)
+icon.save(assets / "profcontrol.ico", format="ICO",
+          sizes=[(256,256), (128,128), (64,64), (48,48), (32,32), (16,16)])
+print("Ícone monograma Prof.Control criado: profcontrol.ico e profcontrol.png")
