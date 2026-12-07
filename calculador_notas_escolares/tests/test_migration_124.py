@@ -30,6 +30,24 @@ class Migration124Tests(unittest.TestCase):
                         class_id INTEGER NOT NULL,
                         name TEXT NOT NULL
                     );
+                    CREATE TABLE activities (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        class_id INTEGER NOT NULL,
+                        bimester INTEGER NOT NULL,
+                        name TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        weight REAL NOT NULL DEFAULT 1,
+                        max_vistos INTEGER,
+                        UNIQUE(class_id, bimester, name)
+                    );
+                    CREATE TABLE grades (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        activity_id INTEGER NOT NULL,
+                        student_id INTEGER NOT NULL,
+                        score REAL,
+                        vistos INTEGER,
+                        UNIQUE(activity_id, student_id)
+                    );
                     CREATE TABLE closed_bimesters (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         class_id INTEGER NOT NULL,
@@ -46,6 +64,8 @@ class Migration124Tests(unittest.TestCase):
                 }, ensure_ascii=False)
                 conn.execute("INSERT INTO classes(id,name,school_year) VALUES(1,'9º B','2026')")
                 conn.execute("INSERT INTO students(id,class_id,name) VALUES(8,1,'Ana')")
+                conn.execute("INSERT INTO activities(id,class_id,bimester,name,kind,weight,max_vistos) VALUES(4,1,1,'Prova','regular',2,NULL)")
+                conn.execute("INSERT INTO grades(id,activity_id,student_id,score,vistos) VALUES(9,4,8,8.5,NULL)")
                 conn.execute(
                     "INSERT INTO closed_bimesters(id,class_id,class_name,bimester,school_year,closed_at,snapshot) "
                     "VALUES(3,1,'9º B',1,'2026','01/12/2026',?)", (old_snapshot,)
@@ -58,6 +78,8 @@ class Migration124Tests(unittest.TestCase):
             try:
                 self.assertEqual(db.all("SELECT id,name,school_year,subject FROM classes"), [(1, "9º B", "2026", "")])
                 self.assertEqual(db.all("SELECT id,class_id,name,observation FROM students"), [(8, 1, "Ana", "")])
+                self.assertEqual(db.all("SELECT id,class_id,bimester,name,kind,weight,max_vistos FROM activities"), [(4, 1, 1, "Prova", "regular", 2.0, None)])
+                self.assertEqual(db.all("SELECT id,activity_id,student_id,score,vistos FROM grades"), [(9, 4, 8, 8.5, None)])
                 stored = db.all("SELECT snapshot FROM closed_bimesters WHERE id=3")[0][0]
                 self.assertEqual(stored, old_snapshot)
                 self.assertEqual(db.all("SELECT value FROM app_settings WHERE key='professor_name'"), [])
