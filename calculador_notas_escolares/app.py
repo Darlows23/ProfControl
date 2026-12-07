@@ -18,13 +18,15 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
+from PIL import Image
 
-APP_VERSION = "1.2.6"
+APP_VERSION = "1.2.7"
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 FONTS_DIR = APP_DIR / "fonts"
+ICON_PATH = APP_DIR / "profcontrol.ico"
 
 # Carrega as fontes privadas no Windows sem instalá-las permanentemente.
 def load_bundled_fonts():
@@ -240,6 +242,11 @@ class App(ctk.CTk):
         super().__init__()
         self.db = Database()
         self.title("Prof.Control — Controle de Notas Escolares")
+        if ICON_PATH.exists():
+            try:
+                self.iconbitmap(default=str(ICON_PATH))
+            except tk.TclError:
+                pass
         self.geometry("1500x900")
         self.minsize(1050, 650)
         # Maximiza automaticamente no Windows; o layout usa expansão proporcional.
@@ -467,17 +474,91 @@ class App(ctk.CTk):
 
     def show_settings(self):
         self.clear_content()
-        self.heading("Configurações", "Dados de identificação dos próximos fechamentos.")
+        self.heading("Configurações", "Identificação, atualizações e segurança dos seus dados.")
         row = self.db.all("SELECT value FROM app_settings WHERE key=?", ("professor_name",))
         current = row[0][0] if row else "Não informado"
+
         panel = ctk.CTkFrame(self.content, corner_radius=12)
-        panel.pack(fill="x", pady=12)
+        panel.pack(fill="x", pady=(4, 14))
         ctk.CTkLabel(panel, text="Professor responsável", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(18, 4))
         ctk.CTkLabel(panel, text=current, font=ctk.CTkFont(size=16)).pack(anchor="w", padx=18, pady=4)
-        ctk.CTkButton(panel, text="Editar nome do professor", command=self.edit_professor_name).pack(anchor="w", padx=18, pady=(8, 8))
-        ctk.CTkLabel(panel, text="Atualizações do programa", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(12, 4))
-        ctk.CTkLabel(panel, text="O Prof.Control verifica atualizações automaticamente ao iniciar. Você também pode solicitar uma verificação manual.", font=ctk.CTkFont(size=14), wraplength=850, justify="left").pack(anchor="w", padx=18, pady=4)
-        ctk.CTkButton(panel, text="Verificar atualizações agora", command=lambda: self.check_for_updates(manual=True)).pack(anchor="w", padx=18, pady=(8, 18))
+        ctk.CTkButton(panel, text="Editar nome do professor", command=self.edit_professor_name).pack(anchor="w", padx=18, pady=(8, 18))
+
+        updates = ctk.CTkFrame(self.content, corner_radius=12)
+        updates.pack(fill="x", pady=(0, 14))
+        ctk.CTkLabel(updates, text="Atualizações do programa", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(16, 4))
+        ctk.CTkLabel(updates, text="O Prof.Control verifica atualizações automaticamente ao iniciar. Você também pode solicitar uma verificação manual.", font=ctk.CTkFont(size=14), wraplength=850, justify="left").pack(anchor="w", padx=18, pady=4)
+        ctk.CTkButton(updates, text="Verificar atualizações agora", command=lambda: self.check_for_updates(manual=True)).pack(anchor="w", padx=18, pady=(8, 18))
+
+        backups = ctk.CTkFrame(self.content, corner_radius=12)
+        backups.pack(fill="x", pady=(0, 14))
+        ctk.CTkLabel(backups, text="Backup e restauração", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(16, 4))
+        ctk.CTkLabel(backups, text="Crie uma cópia de segurança ou restaure seus dados a partir de um backup anterior.", font=ctk.CTkFont(size=14), wraplength=850, justify="left").pack(anchor="w", padx=18, pady=4)
+        ctk.CTkLabel(backups, text=f"Banco de dados: {DB_PATH}", font=ctk.CTkFont(size=12), wraplength=850, justify="left", text_color="gray65").pack(anchor="w", padx=18, pady=(4, 2))
+
+        def make_backup():
+            BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+            suggested = BACKUP_DIR / f"ProfControl_backup_{datetime.now():%Y%m%d_%H%M%S}.db"
+            target = filedialog.asksaveasfilename(
+                parent=self, title="Salvar backup do Prof.Control",
+                initialdir=str(BACKUP_DIR), initialfile=suggested.name,
+                defaultextension=".db", filetypes=[("Banco SQLite", "*.db"), ("Todos os arquivos", "*.*")]
+            )
+            if not target:
+                return
+            dest = sqlite3.connect(target)
+            try:
+                self.db.conn.backup(dest)
+            finally:
+                dest.close()
+            self.show_notice("Backup concluído", f"Cópia salva em:\\n{target}", parent=self)
+
+        def restore_backup():
+            source = filedialog.askopenfilename(
+                parent=self, title="Selecionar backup para restaurar",
+                filetypes=[("Banco SQLite", "*.db"), ("Todos os arquivos", "*.*")]
+            )
+            if not source:
+                return
+            if Path(source).resolve() == DB_PATH.resolve():
+                self.show_notice("Arquivo inválido", "Selecione um backup diferente do banco em uso.", parent=self)
+                return
+            try:
+                test = sqlite3.connect(f"file:{Path(source).resolve().as_posix()}?mode=ro", uri=True)
+                check = test.execute("PRAGMA quick_check").fetchone()[0]
+                tables = {r[0] for r in test.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                test.close()
+                required = {"classes", "students", "activities", "grades", "closed_bimesters"}
+                if check != "ok" or not required.issubset(tables):
+                    raise ValueError("O arquivo não parece ser um backup válido do Prof.Control.")
+            except Exception as exc:
+                self.show_notice("Não foi possível restaurar", str(exc), parent=self)
+                return
+            if not self.confirm_action(
+                "Confirmar restauração",
+                "A restauração substituirá os dados atuais. Será criado um backup automático do estado atual. Continuar?",
+                parent=self, confirm_text="Restaurar dados", danger=True
+            ):
+                return
+            try:
+                self.db.automatic_backup()
+                source_conn = sqlite3.connect(source)
+                try:
+                    source_conn.backup(self.db.conn)
+                finally:
+                    source_conn.close()
+                self.db.conn.commit()
+                self.show_notice("Restauração concluída", "Os dados foram restaurados com sucesso.", parent=self)
+                self.show_settings()
+            except Exception as exc:
+                self.show_notice("Erro na restauração", str(exc), parent=self)
+
+        actions = ctk.CTkFrame(backups, fg_color="transparent")
+        actions.pack(fill="x", padx=18, pady=(10, 8))
+        ctk.CTkButton(actions, text="Criar backup agora", height=42, command=make_backup).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(actions, text="Selecionar backup e restaurar", height=42,
+                      fg_color="#8A5A32", hover_color="#704726", command=restore_backup).pack(side="left", padx=8)
+        ctk.CTkLabel(backups, text=f"Backups automáticos: {BACKUP_DIR}", font=ctk.CTkFont(size=12), wraplength=850, justify="left", text_color="gray65").pack(anchor="w", padx=18, pady=(2, 16))
 
     def show_notice(self, title, message, parent=None):
         import textwrap
@@ -554,7 +635,7 @@ class App(ctk.CTk):
         side = ctk.CTkFrame(self, width=270, corner_radius=0, fg_color="#17243A")
         side.grid(row=0, column=0, sticky="nsew")
         side.grid_propagate(False)
-        side.grid_rowconfigure(10, weight=1)
+        side.grid_rowconfigure(9, weight=1)
         ctk.CTkLabel(side, text="Prof.Control", text_color="#F4F7FB", font=ctk.CTkFont(family="KiriFont", size=24)).grid(row=0, column=0, padx=10, pady=(30, 10), sticky="ew")
         ctk.CTkLabel(side, text="GESTÃO DE NOTAS ESCOLARES", text_color="#9EADC2", font=ctk.CTkFont(size=10, weight="bold")).grid(row=1, column=0, padx=10, pady=(0, 28), sticky="ew")
         for i, (symbol, label, command) in enumerate([
@@ -563,12 +644,19 @@ class App(ctk.CTk):
             ("♙", "Alunos", self.show_students),
             ("✎", "Lançamento de notas", self.show_grades),
             ("▣", "Bimestres fechados", self.show_closed_bimesters),
-            ("↻", "Backup e restauração", self.show_backup),
             ("⚙", "Configurações", self.show_settings),
         ], start=2):
             ctk.CTkButton(side, text=f"{symbol}   {label}", anchor="w", height=54, corner_radius=10,
                           fg_color="transparent", hover_color="#2B3D59", text_color="#E8EEF7",
                           font=ctk.CTkFont(size=15, weight="bold"), command=command).grid(row=i, column=0, padx=10, pady=5, sticky="ew")
+        self.sidebar_logo_image = None
+        if ICON_PATH.exists():
+            try:
+                logo_source = Image.open(ICON_PATH).convert("RGBA")
+                self.sidebar_logo_image = ctk.CTkImage(light_image=logo_source, dark_image=logo_source, size=(76, 76))
+                ctk.CTkLabel(side, text="", image=self.sidebar_logo_image).grid(row=9, column=0, padx=12, pady=(0, 8), sticky="s")
+            except Exception:
+                pass
         ctk.CTkLabel(side, text=f"VERSÃO {APP_VERSION}", text_color="#8292A9", font=ctk.CTkFont(size=12, weight="bold")).grid(row=10, column=0, padx=15, pady=18, sticky="s")
 
     def show_backup(self):
