@@ -31,7 +31,9 @@ if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
 if not exist output mkdir output
 
-echo [3/5] Empacotando Prof.Control...
+echo [3/5] Gerando icone e empacotando Prof.Control...
+python "assets\create_icon.py"
+if errorlevel 1 goto erro
 pyinstaller --noconfirm --clean --windowed --onedir ^
  --name "Prof.Control" ^
  --icon "assets\profcontrol.ico" ^
