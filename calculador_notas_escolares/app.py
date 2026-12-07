@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.2.8"
+APP_VERSION = "1.2.9"
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -29,6 +29,7 @@ APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
 RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
 FONTS_DIR = RESOURCE_DIR / "fonts"
 ICON_PATH = RESOURCE_DIR / "profcontrol.ico"
+WATERMARK_PATH = RESOURCE_DIR / "profcontrol_watermark.png"
 
 # Carrega as fontes privadas no Windows sem instalá-las permanentemente.
 def load_bundled_fonts():
@@ -652,11 +653,11 @@ class App(ctk.CTk):
                           fg_color="transparent", hover_color="#2B3D59", text_color="#E8EEF7",
                           font=ctk.CTkFont(size=15, weight="bold"), command=command).grid(row=i, column=0, padx=10, pady=5, sticky="ew")
         self.sidebar_logo_image = None
-        if ICON_PATH.exists():
+        if WATERMARK_PATH.exists():
             try:
-                logo_source = Image.open(ICON_PATH).convert("RGBA")
-                self.sidebar_logo_image = ctk.CTkImage(light_image=logo_source, dark_image=logo_source, size=(76, 76))
-                ctk.CTkLabel(side, text="", image=self.sidebar_logo_image).grid(row=9, column=0, padx=12, pady=(0, 8), sticky="s")
+                logo_source = Image.open(WATERMARK_PATH).convert("RGBA")
+                self.sidebar_logo_image = ctk.CTkImage(light_image=logo_source, dark_image=logo_source, size=(70, 70))
+                ctk.CTkLabel(side, text="", image=self.sidebar_logo_image).grid(row=9, column=0, padx=12, pady=(0, 4), sticky="s")
             except Exception:
                 pass
         ctk.CTkLabel(side, text=f"VERSÃO {APP_VERSION}", text_color="#8292A9", font=ctk.CTkFont(size=12, weight="bold")).grid(row=10, column=0, padx=15, pady=18, sticky="s")
