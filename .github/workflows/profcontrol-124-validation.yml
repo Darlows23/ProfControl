@@ -28,3 +28,23 @@ jobs:
           python -c "from PIL import Image; im=Image.open('assets/profcontrol.ico'); assert im.format == 'ICO'; print('Ícone ICO válido:', im.size)"
       - name: Test preservation of legacy records
         run: python -m unittest discover -s calculador_notas_escolares/tests -v
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        shell: cmd
+        run: GERAR_INSTALADOR.bat
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = "output/ProfControl_Setup.exe"
+          if (!(Test-Path $installer)) { throw "Setup.exe não foi gerado." }
+          $file = Get-Item $installer
+          if ($file.Length -lt 1000000) { throw "Setup.exe parece incompleto (arquivo muito pequeno)." }
+          Write-Host "Instalador criado: $($file.FullName) ($($file.Length) bytes)"
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProfControl-1.2.4-Setup
+          path: output/ProfControl_Setup.exe
+          if-no-files-found: error
+          retention-days: 30
