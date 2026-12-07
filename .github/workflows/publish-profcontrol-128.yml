@@ -91,5 +91,5 @@ jobs:
               message: "Ativa atualização automática do Prof.Control 1.2.8",
               sha: current.data.sha,
               branch: "main",
-              content: Buffer.from(JSON.stringify(manifest, null, 2) + "\\n").toString("base64")
+              content: Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64")
             });
