@@ -1,6 +1,6 @@
 {
-  "version": "1.2.8",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.8/ProfControl_1.2.8_update.zip",
-  "sha256": "28b987c61c135d8a176967059e500a6261a470e6de3b200af6affb40df0502e8",
-  "release_notes": "Corrige o caminho do ícone no pacote PyInstaller; monograma visível na janela e na barra lateral."
+  "version": "1.2.9",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.9/ProfControl_1.2.9_update.zip",
+  "sha256": "de8ddaa9bee8273b17b925a7afcebe98aae1f59381e61d51151766d3a7f570c6",
+  "release_notes": "Usa o monograma escolhido como marca d’água translúcida na lateral e atualiza atalhos da Área de Trabalho, Menu Iniciar e barra de tarefas."
 }
