@@ -33,10 +33,13 @@ def create_pre_update_database_backup(db_path: Path, backup_dir: Path) -> Path:
         if not temp_path.is_file() or temp_path.stat().st_size == 0:
             raise RuntimeError("O arquivo de backup ficou vazio.")
         temp_path.replace(final_path)
-        with sqlite3.connect(final_path.as_uri() + "?mode=ro", uri=True, timeout=30) as verify:
+        verify = sqlite3.connect(final_path.as_uri() + "?mode=ro", uri=True, timeout=30)
+        try:
             check = verify.execute("PRAGMA integrity_check").fetchone()
             if not check or check[0] != "ok":
                 raise RuntimeError("O backup final não passou na verificação de integridade.")
+        finally:
+            verify.close()
         return final_path
     except Exception:
         if destination is not None:
