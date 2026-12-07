@@ -1,5 +1,5 @@
 #define MyAppName "Prof.Control"
-#define MyAppVersion "1.2.3"
+#define MyAppVersion "1.2.4"
 #define MyAppPublisher "Prof.Control"
 #define MyAppExeName "Prof.Control.exe"
 
