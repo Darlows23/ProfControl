@@ -34,6 +34,7 @@ if not exist output mkdir output
 echo [3/5] Empacotando Prof.Control...
 pyinstaller --noconfirm --clean --windowed --onedir ^
  --name "Prof.Control" ^
+ --icon "assets\profcontrol.ico" ^
  --collect-all customtkinter ^
  --collect-all reportlab ^
  --collect-all openpyxl ^
