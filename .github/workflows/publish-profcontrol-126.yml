@@ -3,7 +3,7 @@ name: Prof.Control 1.2.6 - publicar atualização automática
 on:
   push:
     branches:
-      - release/1.2.6-auto-icon-fix
+      - release/1.2.6-update-check-fix
 
 permissions:
   contents: write
