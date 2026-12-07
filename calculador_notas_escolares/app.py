@@ -1,4 +1,5 @@
 import sqlite3
+import base64
 import json
 import shutil
 import os
@@ -18,7 +19,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 
-APP_VERSION = "1.2.5"
+APP_VERSION = "1.2.6"
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -262,25 +263,74 @@ class App(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self.close_app)
         self.after(1800, self.check_for_updates)
 
-    def check_for_updates(self):
-        """Consulta o manifesto em segundo plano; falhas de rede não afetam o uso offline."""
-        if self.update_check_running or GITHUB_REPOSITORY.startswith("SEU_USUARIO/"):
+    def check_for_updates(self, manual=False):
+        """Verifica atualizações com tentativas e fontes alternativas; nunca interfere nos dados."""
+        if self.update_check_running:
+            if manual:
+                self.show_notice("Verificação em andamento", "O Prof.Control já está consultando o servidor. Aguarde alguns instantes.", parent=self)
+            return
+        if GITHUB_REPOSITORY.startswith("SEU_USUARIO/"):
+            if manual:
+                self.show_notice("Atualização indisponível", "O endereço do repositório ainda não foi configurado.", parent=self)
             return
         self.update_check_running = True
+
         def worker():
-            try:
-                request = urllib.request.Request(UPDATE_MANIFEST_URL, headers={"User-Agent": "ProfControl-Updater"})
-                with urllib.request.urlopen(request, timeout=8) as response:
-                    manifest = json.loads(response.read().decode("utf-8"))
-                latest = str(manifest.get("version", ""))
-                if latest and self.version_tuple(latest) > self.version_tuple(APP_VERSION):
+            errors = []
+            manifest = None
+            sources = [
+                UPDATE_MANIFEST_URL + "?nocache=" + str(int(datetime.now().timestamp())),
+                f"https://api.github.com/repos/{GITHUB_REPOSITORY}/contents/latest.json?ref=main"
+            ]
+            for source in sources:
+                try:
+                    headers = {
+                        "User-Agent": "ProfControl-Updater/1.2.6",
+                        "Accept": "application/vnd.github+json",
+                        "Cache-Control": "no-cache",
+                        "Pragma": "no-cache"
+                    }
+                    request = urllib.request.Request(source, headers=headers)
+                    with urllib.request.urlopen(request, timeout=15) as response:
+                        payload = response.read()
+                    if "api.github.com" in source:
+                        api_data = json.loads(payload.decode("utf-8"))
+                        payload = base64.b64decode(api_data["content"])
+                    candidate = json.loads(payload.decode("utf-8-sig"))
+                    version = str(candidate.get("version", "")).strip()
+                    url = str(candidate.get("url", "")).strip()
+                    digest = str(candidate.get("sha256", "")).strip().lower()
+                    if not version or not url.startswith("https://") or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+                        raise ValueError("O arquivo de atualização está incompleto ou inválido.")
+                    manifest = candidate
+                    break
+                except Exception as exc:
+                    errors.append(f"{source.split('?')[0]}: {exc}")
+
+            if manifest:
+                latest = str(manifest["version"])
+                if self.version_tuple(latest) > self.version_tuple(APP_VERSION):
                     self.pending_update = manifest
-                    self.after(0, lambda: self.show_update_notice(latest, manifest.get("release_notes", "")))
-            except Exception:
-                # Sem internet, manifesto ou GitHub: continua normalmente.
-                pass
-            finally:
-                self.update_check_running = False
+                    self.after(0, lambda v=latest, m=manifest: self.show_update_notice(v, m.get("release_notes", "")))
+                elif manual:
+                    self.after(0, lambda v=latest: self.show_notice(
+                        "Prof.Control atualizado",
+                        f"Você já está usando a versão mais recente ({APP_VERSION}).",
+                        parent=self
+                    ))
+            else:
+                detail = errors[-1] if errors else "O servidor não retornou um arquivo válido."
+                self.last_update_check_error = detail
+                if manual:
+                    self.after(0, lambda d=detail: self.show_notice(
+                        "Não foi possível verificar",
+                        "O Prof.Control continua funcionando normalmente e nenhum dado foi alterado.\n\n"
+                        "Não foi possível consultar o servidor de atualização. Verifique a conexão e tente novamente.\n\n"
+                        f"Detalhe técnico: {d}",
+                        parent=self
+                    ))
+            self.update_check_running = False
+
         threading.Thread(target=worker, daemon=True).start()
 
     @staticmethod
@@ -424,7 +474,10 @@ class App(ctk.CTk):
         panel.pack(fill="x", pady=12)
         ctk.CTkLabel(panel, text="Professor responsável", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(18, 4))
         ctk.CTkLabel(panel, text=current, font=ctk.CTkFont(size=16)).pack(anchor="w", padx=18, pady=4)
-        ctk.CTkButton(panel, text="Editar nome do professor", command=self.edit_professor_name).pack(anchor="w", padx=18, pady=(8, 18))
+        ctk.CTkButton(panel, text="Editar nome do professor", command=self.edit_professor_name).pack(anchor="w", padx=18, pady=(8, 8))
+        ctk.CTkLabel(panel, text="Atualizações do programa", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(12, 4))
+        ctk.CTkLabel(panel, text="O Prof.Control verifica atualizações automaticamente ao iniciar. Você também pode solicitar uma verificação manual.", font=ctk.CTkFont(size=14), wraplength=850, justify="left").pack(anchor="w", padx=18, pady=4)
+        ctk.CTkButton(panel, text="Verificar atualizações agora", command=lambda: self.check_for_updates(manual=True)).pack(anchor="w", padx=18, pady=(8, 18))
 
     def show_notice(self, title, message, parent=None):
         import textwrap
