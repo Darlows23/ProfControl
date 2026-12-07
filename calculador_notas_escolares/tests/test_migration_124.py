@@ -60,10 +60,13 @@ class Migration124Tests(unittest.TestCase):
 
             backups = list((root / "backups").glob("ProfControl_pre_migracao_*.db"))
             self.assertEqual(len(backups), 1)
-            with sqlite3.connect(backups[0]) as backup:
+            backup = sqlite3.connect(backups[0])
+            try:
                 self.assertEqual(backup.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                 columns = {row[1] for row in backup.execute("PRAGMA table_info(classes)")}
                 self.assertNotIn("subject", columns)
+            finally:
+                backup.close()
 
 
 if __name__ == "__main__":
