@@ -1,5 +1,5 @@
 #define MyAppName "Prof.Control"
-#define MyAppVersion "1.2.4"
+#define MyAppVersion "1.2.7"
 #define MyAppPublisher "Prof.Control"
 #define MyAppExeName "Prof.Control.exe"
 
@@ -27,7 +27,7 @@ RestartApplications=no
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Criar atalho na Área de Trabalho"; GroupDescription: "Atalhos:"; Flags: checked
+Name: "desktopicon"; Description: "Criar atalho na Área de Trabalho"; GroupDescription: "Atalhos:"
 
 [Dirs]
 Name: "{localappdata}\Prof.Control"; Flags: uninsneveruninstall

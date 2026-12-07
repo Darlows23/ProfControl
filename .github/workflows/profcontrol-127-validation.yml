@@ -1,0 +1,50 @@
+name: Prof.Control 1.2.7 validation
+on:
+  push:
+    branches:
+      - release/1.2.7-new-app-icon
+  pull_request:
+    branches:
+      - main
+jobs:
+  migration-and-syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r calculador_notas_escolares/requirements.txt
+      - name: Compile Python files
+        run: |
+          python -m compileall -q calculador_notas_escolares
+          python -m py_compile assets/create_icon.py
+      - name: Generate and validate Windows icon
+        run: |
+          python assets/create_icon.py
+          python -c "from PIL import Image; im=Image.open('assets/profcontrol.ico'); assert im.format == 'ICO'; print('Ícone ICO válido:', im.size)"
+      - name: Test preservation of legacy records
+        run: python -m unittest discover -s calculador_notas_escolares/tests -v
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        shell: cmd
+        run: GERAR_INSTALADOR.bat
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = "output/ProfControl_Setup.exe"
+          if (!(Test-Path $installer)) { throw "Setup.exe não foi gerado." }
+          $file = Get-Item $installer
+          if ($file.Length -lt 1000000) { throw "Setup.exe parece incompleto (arquivo muito pequeno)." }
+          Write-Host "Instalador criado: $($file.FullName) ($($file.Length) bytes)"
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProfControl-1.2.7-Setup
+          path: output/ProfControl_Setup.exe
+          if-no-files-found: error
+          retention-days: 30
