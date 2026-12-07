@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.6/ProfControl_1.2.6_update.zip",
-  "sha256": "49325a6990654305d05bf27e36ff45302855edbaa1a4808b5432d2754dbda99c",
-  "release_notes": "Verificação automática mais confiável, consulta alternativa ao GitHub e botão para verificar atualizações manualmente."
-}\n
+  "version": "1.2.7",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.7/ProfControl_1.2.7_update.zip",
+  "sha256": "d6767c47768c1489e3030beb05e69575a9c32cac806ee87fb64f9431bb330c4f",
+  "release_notes": "Correção da leitura do manifesto de atualização; monograma azul e branco no ícone e na barra lateral; backup e restauração reunidos em Configurações."
+}
