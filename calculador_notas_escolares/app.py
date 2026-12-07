@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 
-APP_VERSION = "1.2.3"
+APP_VERSION = "1.2.4"
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -114,7 +114,12 @@ class Database:
         CREATE TABLE IF NOT EXISTS classes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
-            school_year TEXT DEFAULT ''
+            school_year TEXT DEFAULT '',
+            subject TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS students (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -160,6 +165,10 @@ class Database:
         student_columns = [row[1] for row in self.conn.execute("PRAGMA table_info(students)")]
         if "observation" not in student_columns:
             self.conn.execute("ALTER TABLE students ADD COLUMN observation TEXT NOT NULL DEFAULT ''")
+        class_columns = [row[1] for row in self.conn.execute("PRAGMA table_info(classes)")]
+        if "subject" not in class_columns:
+            self.conn.execute("ALTER TABLE classes ADD COLUMN subject TEXT NOT NULL DEFAULT ''")
+        self.conn.execute("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')")
         self.conn.commit()
 
     def all(self, sql, params=()):
@@ -222,6 +231,7 @@ class App(ctk.CTk):
         self.content = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
         self.content.grid(row=0, column=1, sticky="nsew", padx=24, pady=22)
         self.show_home()
+        self.after(250, self.ensure_teacher_name)
         self.pending_update = None
         self.update_check_running = False
         self.protocol("WM_DELETE_WINDOW", self.close_app)
@@ -371,7 +381,7 @@ class App(ctk.CTk):
         side = ctk.CTkFrame(self, width=270, corner_radius=0, fg_color="#17243A")
         side.grid(row=0, column=0, sticky="nsew")
         side.grid_propagate(False)
-        side.grid_rowconfigure(9, weight=1)
+        side.grid_rowconfigure(10, weight=1)
         ctk.CTkLabel(side, text="Prof.Control", text_color="#F4F7FB", font=ctk.CTkFont(family="KiriFont", size=24)).grid(row=0, column=0, padx=10, pady=(30, 10), sticky="ew")
         ctk.CTkLabel(side, text="GESTÃO DE NOTAS ESCOLARES", text_color="#9EADC2", font=ctk.CTkFont(size=10, weight="bold")).grid(row=1, column=0, padx=10, pady=(0, 28), sticky="ew")
         for i, (symbol, label, command) in enumerate([
@@ -381,11 +391,12 @@ class App(ctk.CTk):
             ("✎", "Lançamento de notas", self.show_grades),
             ("▣", "Bimestres fechados", self.show_closed_bimesters),
             ("↻", "Backup e restauração", self.show_backup),
+            ("⚙", "Configurações", self.show_settings),
         ], start=2):
             ctk.CTkButton(side, text=f"{symbol}   {label}", anchor="w", height=54, corner_radius=10,
                           fg_color="transparent", hover_color="#2B3D59", text_color="#E8EEF7",
                           font=ctk.CTkFont(size=15, weight="bold"), command=command).grid(row=i, column=0, padx=10, pady=5, sticky="ew")
-        ctk.CTkLabel(side, text=f"VERSÃO {APP_VERSION}", text_color="#8292A9", font=ctk.CTkFont(size=12, weight="bold")).grid(row=9, column=0, padx=15, pady=18, sticky="s")
+        ctk.CTkLabel(side, text=f"VERSÃO {APP_VERSION}", text_color="#8292A9", font=ctk.CTkFont(size=12, weight="bold")).grid(row=10, column=0, padx=15, pady=18, sticky="s")
 
     def show_backup(self):
         self.clear_content()
@@ -520,16 +531,17 @@ class App(ctk.CTk):
         ctk.CTkButton(bar, text="+ Nova turma", command=self.add_class).pack(side="left")
         ctk.CTkButton(bar, text="Editar nome", command=self.edit_class).pack(side="left", padx=8)
         ctk.CTkButton(bar, text="Excluir turma selecionada", fg_color="#9b3030", hover_color="#7d2424", command=self.delete_class).pack(side="left")
-        self.class_tree = self.make_tree(self.content, ("name", "year", "students"), ("Turma", "Ano letivo", "Quantidade de alunos"))
-        for cid, name, year in self.db.all("SELECT id, name, school_year FROM classes ORDER BY name"):
+        self.class_tree = self.make_tree(self.content, ("name", "subject", "year", "students"), ("Turma", "Matéria", "Ano letivo", "Quantidade de alunos"))
+        for cid, name, subject, year in self.db.all("SELECT id, name, subject, school_year FROM classes ORDER BY name"):
             count = self.db.all("SELECT COUNT(*) FROM students WHERE class_id=?", (cid,))[0][0]
-            self.class_tree.insert("", "end", iid=str(cid), values=(name, year or "—", count))
+            self.class_tree.insert("", "end", iid=str(cid), values=(name, subject or "—", year or "—", count))
 
     def add_class(self):
         name = simpledialog.askstring("Nova turma", "Nome da turma (ex.: 9º B):", parent=self)
         if not name or not name.strip(): return
         year = simpledialog.askstring("Ano letivo", "Ano letivo (opcional):", parent=self) or ""
-        self.db.run("INSERT INTO classes(name, school_year) VALUES(?,?)", (name.strip(), year.strip()))
+        subject = simpledialog.askstring("Matéria", "Matéria desta turma (opcional):", parent=self) or ""
+        self.db.run("INSERT INTO classes(name, school_year, subject) VALUES(?,?,?)", (name.strip(), year.strip(), subject.strip()))
         self.show_classes()
 
     def edit_class(self):
@@ -537,11 +549,12 @@ class App(ctk.CTk):
         if not selected:
             messagebox.showinfo("Turmas", "Selecione uma turma primeiro."); return
         cid = int(selected[0])
-        row = self.db.all("SELECT name, school_year FROM classes WHERE id=?", (cid,))[0]
+        row = self.db.all("SELECT name, school_year, subject FROM classes WHERE id=?", (cid,))[0]
         name = simpledialog.askstring("Editar turma", "Nome da turma:", initialvalue=row[0], parent=self)
         if not name or not name.strip(): return
         year = simpledialog.askstring("Editar ano letivo", "Ano letivo:", initialvalue=row[1] or "", parent=self)
-        self.db.run("UPDATE classes SET name=?, school_year=? WHERE id=?", (name.strip(), (year or "").strip(), cid))
+        subject = simpledialog.askstring("Editar matéria", "Matéria desta turma:", initialvalue=row[2] or "", parent=self)
+        self.db.run("UPDATE classes SET name=?, school_year=?, subject=? WHERE id=?", (name.strip(), (year or "").strip(), (subject or "").strip(), cid))
         self.show_classes()
 
     def delete_class(self):
@@ -1030,9 +1043,11 @@ class App(ctk.CTk):
         return "break"
 
     def close_bimester(self, class_id, bimester):
-        class_row = self.db.all("SELECT name, school_year FROM classes WHERE id=?", (class_id,))
+        class_row = self.db.all("SELECT name, school_year, subject FROM classes WHERE id=?", (class_id,))
         if not class_row: return
-        class_name, school_year = class_row[0]
+        class_name, school_year, subject = class_row[0]
+        professor = self.db.all("SELECT value FROM app_settings WHERE key='professor_name'")
+        professor_name = professor[0][0] if professor else ""
         if self.db.is_bimester_closed(class_id, bimester):
             messagebox.showinfo("Bimestre já fechado", "Este bimestre já possui um registro fechado."); return
         if not self.confirm_action("Fechar bimestre", f"Deseja fechar o {bimester}º bimestre da turma {class_name}?\n\nSerá criado um registro permanente para consulta. Os fechamentos anteriores continuarão disponíveis no histórico.", confirm_text="Fechar bimestre"):
@@ -1052,7 +1067,11 @@ class App(ctk.CTk):
             avg = self.db.average(sid, class_id, bimester)
             rounded_avg = self.db.rounded_average(avg)
             student_data.append({"id": sid, "name": sname, "observation": observation or "", "grades": grades, "average": rounded_avg})
-        snapshot = {"activities": activity_data, "students": student_data}
+        snapshot = {
+            "metadata": {"professor_name": professor_name or "Não informado", "subject": subject or "Não informada"},
+            "activities": activity_data,
+            "students": student_data
+        }
         self.db.run("INSERT INTO closed_bimesters(class_id,class_name,bimester,school_year,closed_at,snapshot) VALUES(?,?,?,?,?,?)", (class_id,class_name,bimester,school_year or "",datetime.now().strftime("%d/%m/%Y %H:%M"),json.dumps(snapshot,ensure_ascii=False)))
         self.db.run("DELETE FROM reopened_bimesters WHERE class_id=? AND bimester=?", (class_id, bimester))
         messagebox.showinfo("Bimestre fechado", "Novo registro salvo. Os fechamentos anteriores continuam preservados no histórico.")
@@ -1098,6 +1117,8 @@ class App(ctk.CTk):
         snapshot = json.loads(snapshot_text)
         dialog = ctk.CTkToplevel(self); dialog.title(f"Consulta — {cname} — {bim}º bimestre"); dialog.geometry("950x580"); dialog.transient(self)
         ctk.CTkLabel(dialog, text=f"{cname} | {bim}º bimestre | {year or 'Ano não informado'}", font=ctk.CTkFont(size=20,weight="bold")).pack(anchor="w", padx=16, pady=(16,4))
+        metadata = snapshot.get("metadata", {})
+        ctk.CTkLabel(dialog, text=f"Professor: {metadata.get('professor_name') or 'Não informado'}  |  Matéria: {metadata.get('subject') or 'Não informada'}", text_color="gray65").pack(anchor="w", padx=16, pady=(0,4))
         ctk.CTkLabel(dialog, text=f"Registro fechado em {closed} — consulta somente leitura", text_color="gray65").pack(anchor="w", padx=16, pady=(0,10))
         frame=ctk.CTkFrame(dialog); frame.pack(fill="both",expand=True,padx=12,pady=8)
         cols=("student",)+tuple(f"a{i}" for i,_ in enumerate(snapshot["activities"]))+("average",)
@@ -1164,8 +1185,13 @@ class App(ctk.CTk):
                                    textColor=colors.HexColor("#566579"), spaceAfter=2)
         cell_style = ParagraphStyle("Cell", parent=styles["Normal"], fontSize=9, leading=12, wordWrap="CJK")
         name_style = ParagraphStyle("NameCell", parent=cell_style, fontName="Helvetica-Bold")
+        metadata = snapshot.get("metadata", {})
+        professor_name = metadata.get("professor_name") or "Não informado"
+        subject = metadata.get("subject") or "Não informada"
         story = [Paragraph("Prof.Control — Lista de notas finais", title_style),
-                 Paragraph(f"Turma: {escape(str(class_name))}    |    {int(bimester)}º bimestre    |    Ano letivo: {escape(str(school_year or '—'))}", sub_style),
+                 Paragraph(f"Turma: {escape(str(class_name))}    |    Matéria: {escape(str(subject))}", sub_style),
+                 Paragraph(f"Professor responsável: {escape(str(professor_name))}", sub_style),
+                 Paragraph(f"{int(bimester)}º bimestre    |    Ano letivo: {escape(str(school_year or '—'))}", sub_style),
                  Paragraph(f"Registro fechado em: {escape(str(closed_at))}", sub_style), Spacer(1, 7*mm)]
         data = [[Paragraph("ALUNO", name_style), Paragraph("OBSERVAÇÃO", name_style), Paragraph("NOTA FINAL", name_style)]]
         for student in snapshot.get("students", []):
