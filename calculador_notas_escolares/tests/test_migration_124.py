@@ -96,14 +96,18 @@ class Migration124Tests(unittest.TestCase):
             finally:
                 backup.close()
 
-
     def test_updater_creates_verified_database_backup(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             db_path = root / "notas_escolares.db"
-            with sqlite3.connect(db_path) as conn:
+            conn = sqlite3.connect(db_path)
+            try:
                 conn.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, value TEXT)")
                 conn.execute("INSERT INTO sample(value) VALUES('registro preservado')")
+                conn.commit()
+            finally:
+                conn.close()
+
             backup = prof_updater.create_pre_update_database_backup(db_path, root / "backups")
             conn = sqlite3.connect(backup)
             try:
@@ -122,6 +126,7 @@ class Migration124Tests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 prof_updater.extract_and_validate(archive, staging)
             self.assertFalse((root / "outside.txt").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
