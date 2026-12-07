@@ -1,6 +1,6 @@
 {
   "version": "1.2.7",
   "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.7/ProfControl_1.2.7_update.zip",
-  "sha256": "8776de03e539727ddb88f07bb922dbc05edd7b2cb1578a38522f9bb8230b1772",
-  "release_notes": "Novo ícone do aplicativo e dos atalhos, com identidade visual em azul-marinho e dourado."
-}\n
+  "sha256": "83204d5052b870086f7e24285ef086b6df6904506a7d391c9871c903dd1a6071",
+  "release_notes": "Correção da leitura do manifesto de atualização; monograma azul e branco no ícone e na barra lateral; backup e restauração reunidos em Configurações."
+}
