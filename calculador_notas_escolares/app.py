@@ -6,6 +6,7 @@ import sys
 import subprocess
 import ctypes
 import hashlib
+import zipfile
 import threading
 import urllib.request
 import urllib.error
@@ -297,23 +298,23 @@ class App(ctk.CTk):
         except Exception:
             pass
         if archive and sys.platform == "win32" and getattr(sys, "frozen", False):
-            helper_source = APP_DIR / "ProfControlUpdater.exe"
             update_dir = DATA_DIR / "updates"
             update_dir.mkdir(parents=True, exist_ok=True)
-            helper = update_dir / "ProfControlUpdater.exe"
-            if helper_source.exists():
-                try:
-                    # Executa o auxiliar fora da pasta de instalação. Assim o Windows
-                    # não mantém o próprio atualizador bloqueado durante a troca dos arquivos.
-                    shutil.copy2(helper_source, helper)
-                except Exception as copy_error:
-                    messagebox.showwarning(
-                        "Atualização pendente",
-                        f"Não foi possível preparar o auxiliar de atualização. Nenhum arquivo foi alterado.\\n\\n{copy_error}",
-                        parent=self
-                    )
-                    helper = None
-            else:
+            helper = update_dir / "ProfControlUpdater_1.2.3.exe"
+            try:
+                # Extrai o auxiliar NOVO do próprio ZIP validado. Ele roda fora
+                # da pasta de instalação, portanto não bloqueia a troca dos arquivos.
+                with zipfile.ZipFile(archive, "r") as package:
+                    helper_bytes = package.read("ProfControlUpdater.exe")
+                if not helper_bytes:
+                    raise RuntimeError("Auxiliar de atualização ausente no pacote.")
+                helper.write_bytes(helper_bytes)
+            except Exception as copy_error:
+                messagebox.showwarning(
+                    "Atualização pendente",
+                    f"Não foi possível preparar o auxiliar de atualização. Nenhum arquivo foi alterado.\\n\\n{copy_error}",
+                    parent=self
+                )
                 helper = None
             if helper and helper.exists():
                 params = f'--pid {os.getpid()} --archive "{archive}" --install-dir "{APP_DIR}" --db-path "{DB_PATH}" --backup-dir "{BACKUP_DIR}"'
@@ -332,13 +333,6 @@ class App(ctk.CTk):
                         f"Não foi possível iniciar o atualizador. Nenhum arquivo do programa foi alterado.\\n\\n{exc}",
                         parent=self
                     )
-            else:
-                messagebox.showwarning(
-                    "Atualizador não encontrado",
-                    "O pacote foi baixado, mas o auxiliar de atualização não está instalado. "
-                    "O Prof.Control será fechado sem alterar os arquivos.",
-                    parent=self
-                )
         self.destroy()
 
     def confirm_action(self, title, message, parent=None, confirm_text="Confirmar", danger=False):
