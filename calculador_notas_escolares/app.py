@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.2.3"
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -297,11 +297,28 @@ class App(ctk.CTk):
         except Exception:
             pass
         if archive and sys.platform == "win32" and getattr(sys, "frozen", False):
-            helper = APP_DIR / "ProfControlUpdater.exe"
-            if helper.exists():
+            helper_source = APP_DIR / "ProfControlUpdater.exe"
+            update_dir = DATA_DIR / "updates"
+            update_dir.mkdir(parents=True, exist_ok=True)
+            helper = update_dir / "ProfControlUpdater.exe"
+            if helper_source.exists():
+                try:
+                    # Executa o auxiliar fora da pasta de instalação. Assim o Windows
+                    # não mantém o próprio atualizador bloqueado durante a troca dos arquivos.
+                    shutil.copy2(helper_source, helper)
+                except Exception as copy_error:
+                    messagebox.showwarning(
+                        "Atualização pendente",
+                        f"Não foi possível preparar o auxiliar de atualização. Nenhum arquivo foi alterado.\\n\\n{copy_error}",
+                        parent=self
+                    )
+                    helper = None
+            else:
+                helper = None
+            if helper and helper.exists():
                 params = f'--pid {os.getpid()} --archive "{archive}" --install-dir "{APP_DIR}" --db-path "{DB_PATH}" --backup-dir "{BACKUP_DIR}"'
                 try:
-                    result = ctypes.windll.shell32.ShellExecuteW(None, "runas", str(helper), params, str(APP_DIR), 1)
+                    result = ctypes.windll.shell32.ShellExecuteW(None, "runas", str(helper), params, str(update_dir), 1)
                     if result <= 32:
                         messagebox.showwarning(
                             "Atualização pendente",
