@@ -292,7 +292,7 @@ class App(ctk.CTk):
             archive = update_dir / f"ProfControl_update_{manifest['version']}.zip"
             archive.write_bytes(payload)
             self.pending_update["downloaded_archive"] = str(archive)
-            self.after(0, lambda: messagebox.showinfo("Atualização pronta",
+            self.after(0, lambda: self.show_notice("Atualização pronta",
                 "A atualização foi baixada e validada. Ela será instalada quando você fechar o Prof.Control.", parent=self))
         except Exception as exc:
             error_text = str(exc)
@@ -310,7 +310,7 @@ class App(ctk.CTk):
         if archive and sys.platform == "win32" and getattr(sys, "frozen", False):
             update_dir = DATA_DIR / "updates"
             update_dir.mkdir(parents=True, exist_ok=True)
-            helper = update_dir / "ProfControlUpdater_1.2.3.exe"
+            helper = update_dir / "ProfControlUpdater_1.2.4.exe"
             try:
                 # Extrai o auxiliar NOVO do próprio ZIP validado. Ele roda fora
                 # da pasta de instalação, portanto não bloqueia a troca dos arquivos.
@@ -320,7 +320,7 @@ class App(ctk.CTk):
                     raise RuntimeError("Auxiliar de atualização ausente no pacote.")
                 helper.write_bytes(helper_bytes)
             except Exception as copy_error:
-                messagebox.showwarning(
+                self.show_notice(
                     "Atualização pendente",
                     f"Não foi possível preparar o auxiliar de atualização. Nenhum arquivo foi alterado.\\n\\n{copy_error}",
                     parent=self
@@ -331,14 +331,14 @@ class App(ctk.CTk):
                 try:
                     result = ctypes.windll.shell32.ShellExecuteW(None, "runas", str(helper), params, str(update_dir), 1)
                     if result <= 32:
-                        messagebox.showwarning(
+                        self.show_notice(
                             "Atualização pendente",
                             "O Windows não iniciou o atualizador. Nenhum arquivo do programa foi alterado. "
                             "Você pode tentar novamente ao fechar o Prof.Control.",
                             parent=self
                         )
                 except Exception as exc:
-                    messagebox.showwarning(
+                    self.show_notice(
                         "Atualização pendente",
                         f"Não foi possível iniciar o atualizador. Nenhum arquivo do programa foi alterado.\\n\\n{exc}",
                         parent=self
@@ -511,7 +511,7 @@ class App(ctk.CTk):
                 self.db.conn.backup(dest)
             finally:
                 dest.close()
-            messagebox.showinfo("Backup concluído", f"Cópia salva em:\\n{target}", parent=self)
+            self.show_notice("Backup concluído", f"Cópia salva em:\\n{target}", parent=self)
 
         def restore_backup():
             from tkinter import filedialog
@@ -522,7 +522,7 @@ class App(ctk.CTk):
             if not source:
                 return
             if Path(source).resolve() == DB_PATH.resolve():
-                messagebox.showwarning("Arquivo inválido", "Selecione um backup diferente do banco em uso.", parent=self)
+                self.show_notice("Arquivo inválido", "Selecione um backup diferente do banco em uso.", parent=self)
                 return
             try:
                 test = sqlite3.connect(f"file:{Path(source).resolve().as_posix()}?mode=ro", uri=True)
@@ -547,11 +547,11 @@ class App(ctk.CTk):
                 finally:
                     source_conn.close()
                 self.db.conn.commit()
-                messagebox.showinfo("Restauração concluída",
+                self.show_notice("Restauração concluída",
                     "Os dados foram restaurados. O programa será atualizado agora.", parent=self)
                 self.show_home()
             except Exception as exc:
-                messagebox.showerror("Erro na restauração", str(exc), parent=self)
+                self.show_notice("Erro na restauração", str(exc), parent=self)
 
         ctk.CTkButton(self.content, text="Criar backup agora", height=48,
                       command=make_backup).pack(anchor="w", pady=8)
@@ -632,7 +632,7 @@ class App(ctk.CTk):
     def edit_class(self):
         selected = self.class_tree.selection()
         if not selected:
-            messagebox.showinfo("Turmas", "Selecione uma turma primeiro."); return
+            self.show_notice("Turmas", "Selecione uma turma primeiro."); return
         cid = int(selected[0])
         row = self.db.all("SELECT name, school_year, subject FROM classes WHERE id=?", (cid,))[0]
         name = simpledialog.askstring("Editar turma", "Nome da turma:", initialvalue=row[0], parent=self)
@@ -645,7 +645,7 @@ class App(ctk.CTk):
     def delete_class(self):
         selected = self.class_tree.selection()
         if not selected:
-            messagebox.showinfo("Turmas", "Selecione uma turma primeiro."); return
+            self.show_notice("Turmas", "Selecione uma turma primeiro."); return
         if self.confirm_action("Excluir turma", "Excluir a turma e todos os seus alunos, atividades e notas? Esta ação não pode ser desfeita.", confirm_text="Excluir turma", danger=True):
             self.db.run("DELETE FROM classes WHERE id=?", (int(selected[0]),))
             self.show_classes()
@@ -656,7 +656,7 @@ class App(ctk.CTk):
     def choose_class(self, parent, callback):
         classes = self.class_options()
         if not classes:
-            messagebox.showinfo("Atenção", "Cadastre uma turma primeiro."); return
+            self.show_notice("Atenção", "Cadastre uma turma primeiro."); return
         dialog = ctk.CTkToplevel(self)
         dialog.title("Selecionar turma"); dialog.geometry("340x170"); dialog.transient(self); dialog.grab_set()
         ctk.CTkLabel(dialog, text="Selecione a turma").pack(pady=(20, 8))
@@ -722,10 +722,10 @@ class App(ctk.CTk):
     def save_student_observation(self):
         sid = getattr(self, "student_observation_id", None)
         if sid is None:
-            messagebox.showinfo("Observação", "Selecione um aluno primeiro."); return
+            self.show_notice("Observação", "Selecione um aluno primeiro."); return
         note = self.student_observation.get("1.0", "end-1c").strip()
         self.db.run("UPDATE students SET observation=? WHERE id=?", (note, sid))
-        messagebox.showinfo("Observação", "Observação salva com sucesso.")
+        self.show_notice("Observação", "Observação salva com sucesso.")
         self.render_students(self.current_class_id)
 
     def import_students(self, class_id):
@@ -770,7 +770,7 @@ class App(ctk.CTk):
             if not parsed_names:
                 make_preview()
             if not parsed_names:
-                messagebox.showwarning("Importação", "Não há nomes novos para importar.", parent=dialog)
+                self.show_notice("Importação", "Não há nomes novos para importar.", parent=dialog)
                 return
             if not self.confirm_action("Confirmar importação", f"Cadastrar {len(parsed_names)} aluno(s) nesta turma?", parent=dialog, confirm_text="Importar alunos"):
                 return
@@ -780,7 +780,7 @@ class App(ctk.CTk):
             count = len(parsed_names)
             dialog.destroy()
             self.render_students(class_id)
-            messagebox.showinfo("Importação concluída", f"{count} aluno(s) cadastrado(s).", parent=self)
+            self.show_notice("Importação concluída", f"{count} aluno(s) cadastrado(s).", parent=self)
 
         buttons = ctk.CTkFrame(dialog, fg_color="transparent")
         buttons.pack(fill="x", padx=18, pady=12)
@@ -856,7 +856,7 @@ class App(ctk.CTk):
     def edit_student(self, class_id):
         selected = self.student_tree.selection()
         if not selected:
-            messagebox.showinfo("Alunos", "Selecione um aluno primeiro."); return
+            self.show_notice("Alunos", "Selecione um aluno primeiro."); return
         sid = int(selected[0])
         current = self.db.all("SELECT name FROM students WHERE id=?", (sid,))[0][0]
         name = simpledialog.askstring("Editar aluno", "Nome completo:", initialvalue=current, parent=self)
@@ -867,7 +867,7 @@ class App(ctk.CTk):
     def delete_student(self, class_id):
         selected = self.student_tree.selection()
         if not selected:
-            messagebox.showinfo("Alunos", "Selecione um aluno primeiro."); return
+            self.show_notice("Alunos", "Selecione um aluno primeiro."); return
         if self.confirm_action("Excluir aluno", "Excluir este aluno e seus lançamentos de notas? Esta ação não pode ser desfeita.", confirm_text="Excluir aluno", danger=True):
             self.db.run("DELETE FROM students WHERE id=?", (int(selected[0]),))
             self.render_students(class_id)
@@ -912,7 +912,7 @@ class App(ctk.CTk):
 
     def edit_activity(self, class_id, bimester, activities):
         if not activities:
-            messagebox.showinfo("Atividades", "Não há atividades para editar.")
+            self.show_notice("Atividades", "Não há atividades para editar.")
             return
         labels = {f"{a[1]} (peso {a[3]:g})": a for a in activities}
         picker = ctk.CTkToplevel(self)
@@ -934,7 +934,7 @@ class App(ctk.CTk):
     def delete_activity(self, class_id, bimester, activity, picker=None):
         """Exclui uma atividade da turma e seus lançamentos após confirmação explícita."""
         if self.db.is_bimester_closed(class_id, bimester):
-            messagebox.showwarning("Bimestre fechado", "Este bimestre está fechado e não aceita exclusões.", parent=picker or self)
+            self.show_notice("Bimestre fechado", "Este bimestre está fechado e não aceita exclusões.", parent=picker or self)
             return
         aid, activity_name = activity[0], activity[1]
         grade_count = self.db.all("SELECT COUNT(*) FROM grades WHERE activity_id=?", (aid,))[0][0]
@@ -946,11 +946,11 @@ class App(ctk.CTk):
         if picker is not None and picker.winfo_exists():
             picker.destroy()
         self.refresh_grade_table(class_id, bimester)
-        messagebox.showinfo("Atividade excluída", f"'{activity_name}' foi excluída com seus lançamentos.", parent=self)
+        self.show_notice("Atividade excluída", f"'{activity_name}' foi excluída com seus lançamentos.", parent=self)
 
     def open_activity_editor(self, class_id, bimester, activity=None):
         if self.db.is_bimester_closed(class_id, bimester):
-            messagebox.showwarning("Bimestre fechado", "Este bimestre está fechado e não aceita alterações.")
+            self.show_notice("Bimestre fechado", "Este bimestre está fechado e não aceita alterações.")
             return
         editing = activity is not None
         title = "Editar atividade" if editing else "Nova atividade"
@@ -994,9 +994,9 @@ class App(ctk.CTk):
                     self.db.run("INSERT INTO activities(class_id,bimester,name,kind,weight,max_vistos) VALUES(?,?,?,?,?,?)", (class_id,bimester,activity_name,kind.get(),w,total))
                 dialog.destroy(); self.refresh_grade_table(class_id,bimester)
             except sqlite3.IntegrityError:
-                messagebox.showerror("Erro", "Já existe uma atividade com esse nome neste bimestre.", parent=dialog)
+                self.show_notice("Erro", "Já existe uma atividade com esse nome neste bimestre.", parent=dialog)
             except (ValueError, TypeError) as exc:
-                messagebox.showerror("Dados inválidos", str(exc) or "Confira o nome, o peso e o total de vistos.", parent=dialog)
+                self.show_notice("Dados inválidos", str(exc) or "Confira o nome, o peso e o total de vistos.", parent=dialog)
         ctk.CTkButton(dialog, text="Salvar alterações" if editing else "Salvar atividade", height=44, font=ctk.CTkFont(size=16, weight="bold"), command=save).pack(pady=18)
 
     def refresh_grade_table(self, class_id, bimester):
@@ -1134,7 +1134,7 @@ class App(ctk.CTk):
         professor = self.db.all("SELECT value FROM app_settings WHERE key='professor_name'")
         professor_name = professor[0][0] if professor else ""
         if self.db.is_bimester_closed(class_id, bimester):
-            messagebox.showinfo("Bimestre já fechado", "Este bimestre já possui um registro fechado."); return
+            self.show_notice("Bimestre já fechado", "Este bimestre já possui um registro fechado."); return
         if not self.confirm_action("Fechar bimestre", f"Deseja fechar o {bimester}º bimestre da turma {class_name}?\n\nSerá criado um registro permanente para consulta. Os fechamentos anteriores continuarão disponíveis no histórico.", confirm_text="Fechar bimestre"):
             return
         activities = self.db.all("SELECT id,name,kind,weight,max_vistos FROM activities WHERE class_id=? AND bimester=? ORDER BY id", (class_id,bimester))
@@ -1159,7 +1159,7 @@ class App(ctk.CTk):
         }
         self.db.run("INSERT INTO closed_bimesters(class_id,class_name,bimester,school_year,closed_at,snapshot) VALUES(?,?,?,?,?,?)", (class_id,class_name,bimester,school_year or "",datetime.now().strftime("%d/%m/%Y %H:%M"),json.dumps(snapshot,ensure_ascii=False)))
         self.db.run("DELETE FROM reopened_bimesters WHERE class_id=? AND bimester=?", (class_id, bimester))
-        messagebox.showinfo("Bimestre fechado", "Novo registro salvo. Os fechamentos anteriores continuam preservados no histórico.")
+        self.show_notice("Bimestre fechado", "Novo registro salvo. Os fechamentos anteriores continuam preservados no histórico.")
         self.show_closed_bimesters()
 
     def show_closed_bimesters(self):
@@ -1179,7 +1179,7 @@ class App(ctk.CTk):
     def restore_closed_bimester(self, tree):
         selected = tree.selection()
         if not selected:
-            messagebox.showinfo("Restaurar bimestre", "Selecione um registro de fechamento primeiro.")
+            self.show_notice("Restaurar bimestre", "Selecione um registro de fechamento primeiro.")
             return
         row = self.db.all("SELECT class_id,bimester,class_name FROM closed_bimesters WHERE id=?", (int(selected[0]),))
         if not row:
@@ -1195,7 +1195,7 @@ class App(ctk.CTk):
     def view_closed_record(self, tree):
         selected = tree.selection()
         if not selected:
-            messagebox.showinfo("Consulta", "Selecione um fechamento."); return
+            self.show_notice("Consulta", "Selecione um fechamento."); return
         row = self.db.all("SELECT class_name,bimester,school_year,closed_at,snapshot FROM closed_bimesters WHERE id=?", (int(selected[0]),))
         if not row: return
         cname,bim,year,closed,snapshot_text = row[0]
@@ -1237,7 +1237,7 @@ class App(ctk.CTk):
     def print_selected_closed_record(self, tree):
         selected = tree.selection()
         if not selected:
-            messagebox.showinfo("PDF / Impressão", "Selecione um bimestre fechado primeiro.")
+            self.show_notice("PDF / Impressão", "Selecione um bimestre fechado primeiro.")
             return
         row = self.db.all("SELECT class_name,bimester,school_year,closed_at,snapshot FROM closed_bimesters WHERE id=?", (int(selected[0]),))
         if row:
@@ -1255,7 +1255,7 @@ class App(ctk.CTk):
             from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, KeepTogether
             from xml.sax.saxutils import escape
         except ImportError:
-            messagebox.showerror("Biblioteca ausente", "Para gerar PDF, instale as dependências com:\npy -m pip install -r requirements.txt")
+            self.show_notice("Biblioteca ausente", "Para gerar PDF, instale as dependências com:\npy -m pip install -r requirements.txt")
             return
 
         default_name = f"Notas_{class_name.replace(' ', '_')}_{bimester}bimestre.pdf"
@@ -1308,14 +1308,14 @@ class App(ctk.CTk):
                 subprocess.Popen(["open", output])
             else:
                 subprocess.Popen(["xdg-open", output])
-            messagebox.showinfo("PDF pronto", f"Lista criada com sucesso:\n{output}\n\nO PDF foi aberto para você conferir e imprimir.")
+            self.show_notice("PDF pronto", f"Lista criada com sucesso:\n{output}\n\nO PDF foi aberto para você conferir e imprimir.")
         except Exception as exc:
-            messagebox.showinfo("PDF pronto", f"Arquivo salvo em:\n{output}\n\nNão foi possível abrir automaticamente: {exc}")
+            self.show_notice("PDF pronto", f"Arquivo salvo em:\n{output}\n\nNão foi possível abrir automaticamente: {exc}")
 
     def delete_closed_record(self, tree):
         selected = tree.selection()
         if not selected:
-            messagebox.showinfo("Registros", "Selecione um registro primeiro."); return
+            self.show_notice("Registros", "Selecione um registro primeiro."); return
         if self.confirm_action("Excluir fechamento", "Excluir permanentemente este registro histórico? As notas atuais da turma não serão alteradas.", confirm_text="Excluir registro", danger=True):
             self.db.run("DELETE FROM closed_bimesters WHERE id=?", (int(selected[0]),))
             self.show_closed_bimesters()
@@ -1386,7 +1386,7 @@ class App(ctk.CTk):
                     pass
                 editor.destroy()
             except (ValueError, TypeError):
-                messagebox.showerror("Valor inválido", "Digite uma nota entre 0 e 10 ou uma quantidade inteira de vistos dentro do total permitido.", parent=self)
+                self.show_notice("Valor inválido", "Digite uma nota entre 0 e 10 ou uma quantidade inteira de vistos dentro do total permitido.", parent=self)
                 editor.focus_set()
             return "break"
 
@@ -1404,10 +1404,10 @@ class App(ctk.CTk):
 
     def edit_grade(self, tree, activities, class_id, bimester):
         if self.db.is_bimester_closed(class_id, bimester):
-            messagebox.showwarning("Bimestre fechado", "Este bimestre está fechado. Consulte o registro histórico para visualizar as notas."); return
+            self.show_notice("Bimestre fechado", "Este bimestre está fechado. Consulte o registro histórico para visualizar as notas."); return
         selected=tree.selection()
         if not selected:
-            messagebox.showinfo("Lançamento","Selecione um aluno na tabela."); return
+            self.show_notice("Lançamento","Selecione um aluno na tabela."); return
         sid=int(selected[0]); student_name=tree.item(selected[0],"values")[0]
         dialog=ctk.CTkToplevel(self); dialog.title("Lançar nota"); dialog.geometry("480x390"); dialog.transient(self); dialog.grab_set()
         ctk.CTkLabel(dialog,text=f"Aluno: {student_name}",font=ctk.CTkFont(size=19,weight="bold")).pack(pady=(18,8))
@@ -1433,7 +1433,7 @@ class App(ctk.CTk):
                     self.db.run("INSERT INTO grades(activity_id,student_id,score) VALUES(?,?,?) ON CONFLICT(activity_id,student_id) DO UPDATE SET score=excluded.score,vistos=NULL",(activity[0],sid,n))
                 dialog.destroy(); self.refresh_grade_table(class_id,bimester)
             except ValueError:
-                messagebox.showerror("Valor inválido", "Informe uma nota entre 0 e 10 ou uma quantidade de vistos dentro do total permitido.",parent=dialog)
+                self.show_notice("Valor inválido", "Informe uma nota entre 0 e 10 ou uma quantidade de vistos dentro do total permitido.",parent=dialog)
         ctk.CTkButton(dialog,text="Salvar lançamento",command=save).pack(pady=18)
 
 if __name__ == "__main__":
