@@ -48,6 +48,7 @@ class Migration124Tests(unittest.TestCase):
                     "INSERT INTO closed_bimesters(id,class_id,class_name,bimester,school_year,closed_at,snapshot) "
                     "VALUES(3,1,'9º B',1,'2026','01/12/2026',?)", (old_snapshot,)
                 )
+                conn.commit()
             finally:
                 conn.close()
 
