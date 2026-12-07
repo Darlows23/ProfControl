@@ -1,6 +1,6 @@
 {
-  "version": "1.2.2",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.2.2/ProfControl_1.2.2_update.zip",
-  "sha256": "f89cb14408f9a6cd9d063d327959ecfc25de5bba9a3832569f540ce8c8a1fa27",
-  "release_notes": "Observações ao lado do nome, importação aprimorada, edição de atividades, limites de vistos e restauração de bimestres."
+  "version": "1.2.1",
+  "url": "",
+  "sha256": "",
+  "release_notes": "Atualização 1.2.2 temporariamente suspensa enquanto corrigimos o instalador automático. A versão instalada permanece funcionando normalmente."
 }
