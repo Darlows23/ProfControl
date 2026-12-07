@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Prof.Control - Gerar pacote de atualizacao 1.2.3
+title Prof.Control - Gerar pacote de atualizacao 1.2.5
 
 echo ==========================================
 echo   Prof.Control - Pacote de atualizacao
@@ -31,9 +31,12 @@ if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
 if not exist output mkdir output
 
-echo [3/5] Empacotando Prof.Control...
+echo [3/5] Gerando icone e empacotando Prof.Control...
+python "assets\create_icon.py"
+if errorlevel 1 goto erro
 pyinstaller --noconfirm --clean --windowed --onedir ^
  --name "Prof.Control" ^
+ --icon "assets\profcontrol.ico" ^
  --collect-all customtkinter ^
  --collect-all reportlab ^
  --collect-all openpyxl ^
@@ -51,13 +54,13 @@ copy /Y "dist\ProfControlUpdater.exe" "dist\Prof.Control\ProfControlUpdater.exe"
 if errorlevel 1 goto erro
 
 echo [5/5] Gerando ZIP com os arquivos no formato esperado pelo atualizador...
-if exist "output\ProfControl_1.2.3_update.zip" del /q "output\ProfControl_1.2.3_update.zip"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path 'dist\Prof.Control\*' -DestinationPath 'output\ProfControl_1.2.3_update.zip' -CompressionLevel Optimal -Force"
+if exist "output\ProfControl_1.2.5_update.zip" del /q "output\ProfControl_1.2.5_update.zip"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path 'dist\Prof.Control\*' -DestinationPath 'output\ProfControl_1.2.5_update.zip' -CompressionLevel Optimal -Force"
 if errorlevel 1 goto erro
 
 echo.
 echo SUCESSO! Pacote criado em:
-echo output\ProfControl_1.2.3_update.zip
+echo output\ProfControl_1.2.5_update.zip
 echo.
 echo ATENCAO: teste primeiro em uma copia do banco e da instalacao.
 echo Depois publique o ZIP como arquivo de uma GitHub Release e atualize latest.json
