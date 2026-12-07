@@ -372,8 +372,14 @@ class App(ctk.CTk):
 
     def center_dialog(self, dialog, owner=None):
         dialog.update_idletasks()
-        x = max(0, (dialog.winfo_screenwidth() - dialog.winfo_width()) // 2)
-        y = max(0, (dialog.winfo_screenheight() - dialog.winfo_height()) // 2)
+        target = owner if owner is not None and owner.winfo_exists() else self
+        target.update_idletasks()
+        width, height = dialog.winfo_width(), dialog.winfo_height()
+        x = target.winfo_rootx() + (target.winfo_width() - width) // 2
+        y = target.winfo_rooty() + (target.winfo_height() - height) // 2
+        screen_w, screen_h = dialog.winfo_screenwidth(), dialog.winfo_screenheight()
+        x = max(0, min(x, screen_w - width))
+        y = max(0, min(y, screen_h - height))
         dialog.geometry(f"+{x}+{y}")
 
     def ensure_teacher_name(self):
@@ -455,10 +461,14 @@ class App(ctk.CTk):
         owner = parent or self
         dialog = ctk.CTkToplevel(owner)
         dialog.title(title)
-        message_lines = max(1, len(str(message).splitlines()))
-        longest_line = max((len(line) for line in str(message).splitlines()), default=40)
-        dialog_width = min(760, max(500, int(longest_line * 8) + 100))
-        dialog_height = min(560, max(290, 205 + message_lines * 24))
+        import textwrap
+        raw_lines = str(message).splitlines() or [str(message)]
+        longest_line = max((len(line) for line in raw_lines), default=40)
+        dialog_width = min(760, max(500, int(min(longest_line, 82) * 8) + 100))
+        wrap_chars = max(42, int((dialog_width - 76) / 8))
+        wrapped_message = "\n".join(textwrap.fill(line, width=wrap_chars) if line else "" for line in raw_lines)
+        message_lines = max(1, len(wrapped_message.splitlines()))
+        dialog_height = min(620, max(290, 205 + message_lines * 24))
         dialog.geometry(f"{dialog_width}x{dialog_height}")
         dialog.minsize(500, 290)
         dialog.transient(owner)
@@ -468,7 +478,7 @@ class App(ctk.CTk):
         symbol = "⚠" if danger else "✓"
         ctk.CTkLabel(dialog, text=symbol, text_color=icon_color, font=ctk.CTkFont(size=38, weight="bold")).pack(pady=(22, 4))
         ctk.CTkLabel(dialog, text=title, font=ctk.CTkFont(size=22, weight="bold"), text_color="#17243A").pack(pady=(0, 8))
-        ctk.CTkLabel(dialog, text=message, font=ctk.CTkFont(size=16), wraplength=510, justify="center").pack(fill="both", expand=True, padx=28, pady=8)
+        ctk.CTkLabel(dialog, text=wrapped_message, font=ctk.CTkFont(size=16), wraplength=dialog_width-76, justify="center").pack(fill="both", expand=True, padx=28, pady=8)
         actions = ctk.CTkFrame(dialog, fg_color="transparent")
         actions.pack(fill="x", padx=24, pady=(8, 20))
         def finish(value):
