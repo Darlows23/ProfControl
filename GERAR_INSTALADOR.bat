@@ -33,7 +33,9 @@ if exist dist rmdir /s /q dist
 if exist output rmdir /s /q output
 mkdir output
 
-echo [3/4] Empacotando aplicativo...
+echo [3/4] Gerando icone e empacotando aplicativo...
+python "assets\create_icon.py"
+if errorlevel 1 goto erro
 pyinstaller --noconfirm --clean --windowed --onedir ^
  --name "Prof.Control" ^
  --icon "assets\profcontrol.ico" ^
