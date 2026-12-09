@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: profcontrol-release
+  cancel-in-progress: false
+
 jobs:
   build-test-publish:
     runs-on: windows-latest
