@@ -1,6 +1,6 @@
 {
   "version": "1.4.2",
   "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.2/ProfControl_1.4.2_update.zip",
-  "sha256": "1f7dfca3372340a2330dacbab2f5e28cccf8ff613eb0a764aa7c675776f64ec4",
+  "sha256": "23cc6344a6ff64d5df5ca6a8d721e937836f5fd0dbaf69b9b0f45fb0af5016ba",
   "release_notes": "Abertura automática do bimestre com registros de interação mais recente; padrão no 1º Bimestre quando não houver registros; preservação de dados e backup validado."
 }\n
