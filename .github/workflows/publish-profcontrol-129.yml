@@ -3,7 +3,7 @@ name: Prof.Control 1.4.1 - publicar atualização automática
 on:
   push:
     branches:
-      - release/1.4.1-notas-bimestres-interface
+      - release/1.4.1-maximizacao-correcao-acentuacao
 
 permissions:
   contents: write
