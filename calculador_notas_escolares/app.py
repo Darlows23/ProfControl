@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.4.1"  # versão com correções de abertura e tipografia
+APP_VERSION = "1.4.2"  # seleção automática do bimestre com interação mais recente
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -192,6 +192,12 @@ class Database:
             reopened_at TEXT NOT NULL,
             PRIMARY KEY(class_id, bimester)
         );
+        CREATE TABLE IF NOT EXISTS bimester_activity (
+            class_id INTEGER NOT NULL,
+            bimester INTEGER NOT NULL CHECK(bimester BETWEEN 1 AND 4),
+            last_interaction REAL NOT NULL,
+            PRIMARY KEY(class_id, bimester)
+        );
         """)
         # Migração segura para bancos criados na versão 0.1.
         student_columns = [row[1] for row in self.conn.execute("PRAGMA table_info(students)")]
@@ -201,7 +207,106 @@ class Database:
         if "subject" not in class_columns:
             self.conn.execute("ALTER TABLE classes ADD COLUMN subject TEXT NOT NULL DEFAULT ''")
         self.conn.execute("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')")
+
+        # Migração aditiva: registra a última interação por turma/bimestre.
+        # O histórico anterior à versão 1.4.2 não possui datas por lançamento;
+        # os registros antigos são inicializados sem alterar notas ou atividades.
+        self.conn.executescript("""
+        CREATE TRIGGER IF NOT EXISTS trg_activity_insert_bimester
+        AFTER INSERT ON activities BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(NEW.class_id,NEW.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_activity_update_bimester
+        AFTER UPDATE ON activities BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(OLD.class_id,OLD.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(NEW.class_id,NEW.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_activity_delete_bimester
+        AFTER DELETE ON activities BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(OLD.class_id,OLD.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_grade_insert_bimester
+        AFTER INSERT ON grades BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            SELECT class_id,bimester,julianday('now') FROM activities WHERE id=NEW.activity_id
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_grade_update_bimester
+        AFTER UPDATE ON grades BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            SELECT class_id,bimester,julianday('now') FROM activities WHERE id=OLD.activity_id
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            SELECT class_id,bimester,julianday('now') FROM activities WHERE id=NEW.activity_id
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_grade_delete_bimester
+        AFTER DELETE ON grades BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            SELECT class_id,bimester,julianday('now') FROM activities WHERE id=OLD.activity_id
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_closed_insert_bimester
+        AFTER INSERT ON closed_bimesters BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(NEW.class_id,NEW.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_closed_update_bimester
+        AFTER UPDATE ON closed_bimesters BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(NEW.class_id,NEW.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_reopened_insert_bimester
+        AFTER INSERT ON reopened_bimesters BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(NEW.class_id,NEW.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_reopened_update_bimester
+        AFTER UPDATE ON reopened_bimesters BEGIN
+            INSERT INTO bimester_activity(class_id,bimester,last_interaction)
+            VALUES(NEW.class_id,NEW.bimester,julianday('now'))
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+        END;
+        """)
+
+        # Reconstrói somente o índice de atividade para dados de versões anteriores.
+        self.conn.execute("""
+            INSERT OR IGNORE INTO bimester_activity(class_id,bimester,last_interaction)
+            SELECT class_id,bimester,julianday('now') FROM activities
+            UNION
+            SELECT class_id,bimester,julianday('now') FROM closed_bimesters
+            UNION
+            SELECT class_id,bimester,julianday('now') FROM reopened_bimesters
+        """)
         self.conn.commit()
+
+    def latest_recorded_bimester(self, class_id):
+        """Retorna o bimestre com registros que recebeu a interação mais recente."""
+        row = self.conn.execute("""
+            SELECT activity.bimester
+            FROM bimester_activity AS activity
+            WHERE activity.class_id=?
+              AND (
+                  EXISTS (SELECT 1 FROM activities a
+                          WHERE a.class_id=activity.class_id AND a.bimester=activity.bimester)
+                  OR EXISTS (SELECT 1 FROM closed_bimesters c
+                             WHERE c.class_id=activity.class_id AND c.bimester=activity.bimester)
+              )
+            ORDER BY activity.last_interaction DESC, activity.bimester DESC
+            LIMIT 1
+        """, (class_id,)).fetchone()
+        return int(row[0]) if row else 1
 
     def all(self, sql, params=()):
         return self.conn.execute(sql, params).fetchall()
@@ -1149,7 +1254,12 @@ class App(ctk.CTk):
         self.heading("Lançamento de notas", "Escolha uma turma para registrar atividades e consultar médias.")
         self.choose_class(self.content, self.render_grades)
 
-    def render_grades(self, class_id, selected_bimester=1):
+    def render_grades(self, class_id, selected_bimester=None):
+        # Ao entrar pela lista de turmas, abre o bimestre com registros
+        # que recebeu a interação mais recente. Chamadas internas que passam
+        # um bimestre explícito continuam respeitando a seleção solicitada.
+        if selected_bimester is None:
+            selected_bimester = self.db.latest_recorded_bimester(class_id)
         self.current_class_id = class_id
         self.clear_content()
         class_name = self.db.all("SELECT name FROM classes WHERE id=?", (class_id,))[0][0]
