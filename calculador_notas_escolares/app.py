@@ -235,7 +235,24 @@ class Database:
         conflicts = [name for _aid, name in activities if name in target_names]
         if conflicts:
             raise ValueError("Já existe atividade com o mesmo nome no bimestre de destino: " + ", ".join(conflicts))
-        self.automatic_backup()
+        # Backup exclusivo da operação: precisa refletir o estado imediatamente anterior
+        # à transferência, mesmo que já exista um backup diário mais antigo.
+        backup_dir = self.path.parent / "backups"
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        backup_path = backup_dir / f"ProfControl_pre_alteracao_bimestre_{datetime.now():%Y%m%d_%H%M%S_%f}.db"
+        backup_conn = sqlite3.connect(backup_path)
+        try:
+            self.conn.backup(backup_conn)
+            integrity = backup_conn.execute("PRAGMA integrity_check").fetchone()
+            if not integrity or integrity[0] != "ok":
+                raise RuntimeError("O backup anterior à alteração não passou na verificação de integridade.")
+        except Exception:
+            backup_conn.close()
+            backup_path.unlink(missing_ok=True)
+            raise
+        finally:
+            if backup_conn:
+                backup_conn.close()
         try:
             self.conn.execute("BEGIN IMMEDIATE")
             self.conn.execute("UPDATE activities SET bimester=? WHERE class_id=? AND bimester=?",
