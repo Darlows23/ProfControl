@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.4.0"  # arte oficial original do usuário; disparo final de build  # marca dágua e atualização de atalhos
+APP_VERSION = "1.4.1"  # arte oficial original do usuário; disparo final de build  # marca dágua e atualização de atalhos
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -299,6 +299,9 @@ class App(ctk.CTk):
             self.state("zoomed")
         except tk.TclError:
             pass
+        # Reaplica a maximização após o Windows concluir a criação da janela.
+        # Isso evita que a janela abra restaurada após uma atualização automática.
+        self.after(200, self._maximize_main_window)
         self.bind("<F11>", self.toggle_fullscreen)
         self.fullscreen = False
         self.current_class_id = None
@@ -672,6 +675,12 @@ class App(ctk.CTk):
         dialog.wait_window()
         return result["confirmed"]
 
+    def _maximize_main_window(self):
+        try:
+            self.state("zoomed")
+        except tk.TclError:
+            pass
+
     def toggle_fullscreen(self, _event=None):
         self.fullscreen = not self.fullscreen
         self.attributes("-fullscreen", self.fullscreen)
@@ -684,7 +693,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(side, text="Prof.Control", text_color="#F4F7FB", font=ctk.CTkFont(family="KiriFont", size=24),
                      anchor="center").grid(row=0, column=0, padx=10, pady=(30, 10), sticky="ew")
         ctk.CTkLabel(side, text="GESTÃO DE NOTAS ESCOLARES", text_color="#9EADC2",
-                     font=ctk.CTkFont(family="KiriFont", size=12), anchor="center").grid(row=1, column=0, padx=10, pady=(0, 28), sticky="ew")
+                     font=ctk.CTkFont(family="Droid Sans", size=12, weight="bold"), anchor="center").grid(row=1, column=0, padx=10, pady=(0, 28), sticky="ew")
         for i, (symbol, label, command) in enumerate([
             ("⌂", "Início", self.show_home),
             ("▦", "Turmas", self.show_classes),
