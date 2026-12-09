@@ -1,6 +1,6 @@
 {
   "version": "1.4.0",
   "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.0/ProfControl_1.4.0_update.zip",
-  "sha256": "c7136c08885ae8f9493f83b504f731ab7e425cb76d7ef161d2f8547999134278",
+  "sha256": "c5ff8ceb8353155f47b718b2389c5c801594c6bb9d6dfc70368dc9db19eff22b",
   "release_notes": "Notas de atividades sem lançamento contam como zero; correção de notas inválidas; identidade visual centralizada; abertura maximizada; seletor e correção segura de bimestre com preservação das notas e backup validado."
 }
