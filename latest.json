@@ -1,6 +1,6 @@
 {
-  "version": "1.4.1",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.1/ProfControl_1.4.1_update.zip",
-  "sha256": "67371bb2a2acba006b7e5a9f69e65185cc223b850a54d6feda24f737bc081a37",
-  "release_notes": "Notas de atividades sem lançamento contam como zero; correção de notas inválidas; identidade visual centralizada; abertura maximizada; seletor e correção segura de bimestre com preservação das notas e backup validado."
-}
+  "version": "1.4.2",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.2/ProfControl_1.4.2_update.zip",
+  "sha256": "0f39708dc2132a2781eefe9c7fe1b364d3d3328dc2f363b86fe92018a1c336dd",
+  "release_notes": "Abertura automática do bimestre com registros de interação mais recente; padrão no 1º Bimestre quando não houver registros; preservação de dados e backup validado."
+}\n
