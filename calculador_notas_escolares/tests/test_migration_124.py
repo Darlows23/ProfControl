@@ -96,6 +96,67 @@ class Migration124Tests(unittest.TestCase):
             finally:
                 backup.close()
 
+    def test_unlaunched_activities_count_as_zero_and_later_grade_replaces_zero(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = prof_app.Database(Path(temp) / "notas_escolares.db")
+            try:
+                class_id = db.run("INSERT INTO classes(name) VALUES(?)", ("9º B",))
+                student_id = db.run("INSERT INTO students(class_id,name) VALUES(?,?)", (class_id, "Beatriz Barbosa"))
+                activity_a = db.run("INSERT INTO activities(class_id,bimester,name,kind,weight) VALUES(?,?,?,?,?)",
+                                    (class_id, 1, "Trabalho", "regular", 1))
+                db.run("INSERT INTO activities(class_id,bimester,name,kind,weight) VALUES(?,?,?,?,?)",
+                       (class_id, 1, "Prova", "regular", 1))
+                db.run("INSERT INTO grades(activity_id,student_id,score) VALUES(?,?,?)", (activity_a, student_id, 8))
+                self.assertEqual(db.average(student_id, class_id, 1), 4.0)
+                activity_b = db.all("SELECT id FROM activities WHERE name='Prova'")[0][0]
+                db.run("INSERT INTO grades(activity_id,student_id,score) VALUES(?,?,?)", (activity_b, student_id, 10))
+                self.assertEqual(db.average(student_id, class_id, 1), 9.0)
+            finally:
+                db.conn.close()
+
+    def test_move_bimester_preserves_activity_ids_and_grade_values(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            db = prof_app.Database(root / "notas_escolares.db")
+            try:
+                class_id = db.run("INSERT INTO classes(name) VALUES(?)", ("9º B",))
+                student_id = db.run("INSERT INTO students(class_id,name) VALUES(?,?)", (class_id, "Ana"))
+                activity_id = db.run("INSERT INTO activities(class_id,bimester,name,kind,weight) VALUES(?,?,?,?,?)",
+                                     (class_id, 1, "Prova", "regular", 2))
+                db.run("INSERT INTO grades(activity_id,student_id,score) VALUES(?,?,?)", (activity_id, student_id, 8.5))
+                moved = db.move_activities_to_bimester(class_id, 1, 2)
+                self.assertEqual(moved, 1)
+                self.assertEqual(db.all("SELECT id,bimester FROM activities WHERE id=?", (activity_id,)), [(activity_id, 2)])
+                self.assertEqual(db.all("SELECT activity_id,student_id,score,vistos FROM grades WHERE activity_id=?", (activity_id,)),
+                                 [(activity_id, student_id, 8.5, None)])
+                self.assertEqual(db.average(student_id, class_id, 2), 8.5)
+                backups = list((root / "backups").glob("notas_escolares_*.db"))
+                self.assertEqual(len(backups), 1)
+                backup = sqlite3.connect(backups[0])
+                try:
+                    self.assertEqual(backup.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                    self.assertEqual(backup.execute("SELECT score FROM grades WHERE activity_id=?", (activity_id,)).fetchone()[0], 8.5)
+                finally:
+                    backup.close()
+            finally:
+                db.conn.close()
+
+    def test_move_bimester_rejects_conflict_without_moving_anything(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = prof_app.Database(Path(temp) / "notas_escolares.db")
+            try:
+                class_id = db.run("INSERT INTO classes(name) VALUES(?)", ("9º B",))
+                db.run("INSERT INTO activities(class_id,bimester,name,kind,weight) VALUES(?,?,?,?,?)",
+                       (class_id, 1, "Prova", "regular", 1))
+                db.run("INSERT INTO activities(class_id,bimester,name,kind,weight) VALUES(?,?,?,?,?)",
+                       (class_id, 2, "Prova", "regular", 1))
+                with self.assertRaises(ValueError):
+                    db.move_activities_to_bimester(class_id, 1, 2)
+                self.assertEqual(db.all("SELECT bimester FROM activities WHERE class_id=? ORDER BY bimester", (class_id,)),
+                                 [(1,), (2,)])
+            finally:
+                db.conn.close()
+
     def test_updater_creates_verified_database_backup(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
