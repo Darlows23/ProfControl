@@ -92,7 +92,7 @@ jobs:
               message: "Ativa atualização automática do Prof.Control 1.4.2",
               sha: current.data.sha,
               branch: "main",
-              content: Buffer.from(JSON.stringify(manifest, null, 2) + "\\n").toString("base64")
+              content: Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64")
             });
 
 # Workflow registrado para execução da versão 1.4.2.
