@@ -216,67 +216,67 @@ class Database:
         AFTER INSERT ON activities BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(NEW.class_id,NEW.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_activity_update_bimester
         AFTER UPDATE ON activities BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(OLD.class_id,OLD.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(NEW.class_id,NEW.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_activity_delete_bimester
         AFTER DELETE ON activities BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(OLD.class_id,OLD.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_grade_insert_bimester
         AFTER INSERT ON grades BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             SELECT class_id,bimester,julianday('now') FROM activities WHERE id=NEW.activity_id
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_grade_update_bimester
         AFTER UPDATE ON grades BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             SELECT class_id,bimester,julianday('now') FROM activities WHERE id=OLD.activity_id
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             SELECT class_id,bimester,julianday('now') FROM activities WHERE id=NEW.activity_id
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_grade_delete_bimester
         AFTER DELETE ON grades BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             SELECT class_id,bimester,julianday('now') FROM activities WHERE id=OLD.activity_id
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_closed_insert_bimester
         AFTER INSERT ON closed_bimesters BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(NEW.class_id,NEW.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_closed_update_bimester
         AFTER UPDATE ON closed_bimesters BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(NEW.class_id,NEW.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_reopened_insert_bimester
         AFTER INSERT ON reopened_bimesters BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(NEW.class_id,NEW.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         CREATE TRIGGER IF NOT EXISTS trg_reopened_update_bimester
         AFTER UPDATE ON reopened_bimesters BEGIN
             INSERT INTO bimester_activity(class_id,bimester,last_interaction)
             VALUES(NEW.class_id,NEW.bimester,julianday('now'))
-            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=excluded.last_interaction;
+            ON CONFLICT(class_id,bimester) DO UPDATE SET last_interaction=MAX(excluded.last_interaction,bimester_activity.last_interaction+0.00000001);
         END;
         """)
 
