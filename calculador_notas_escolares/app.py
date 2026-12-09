@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.3.0"  # arte oficial original do usuário; disparo final de build  # marca dágua e atualização de atalhos
+APP_VERSION = "1.4.0"  # arte oficial original do usuário; disparo final de build  # marca dágua e atualização de atalhos
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -218,6 +218,33 @@ class Database:
             (class_id, bimester, class_id, bimester)
         ).fetchone() is not None
 
+    def move_activities_to_bimester(self, class_id, source_bimester, target_bimester):
+        """Transfere atividades e seus lançamentos preservando IDs e notas."""
+        if source_bimester == target_bimester:
+            return 0
+        if self.is_bimester_closed(class_id, source_bimester) or self.is_bimester_closed(class_id, target_bimester):
+            raise ValueError("Não é possível mover notas de ou para um bimestre fechado.")
+        activities = self.all("SELECT id,name FROM activities WHERE class_id=? AND bimester=?",
+                              (class_id, source_bimester))
+        if not activities:
+            raise ValueError("Não há atividades no bimestre selecionado.")
+        target_names = {row[0] for row in self.all(
+            "SELECT name FROM activities WHERE class_id=? AND bimester=?",
+            (class_id, target_bimester))}
+        conflicts = [name for _aid, name in activities if name in target_names]
+        if conflicts:
+            raise ValueError("Já existe atividade com o mesmo nome no bimestre de destino: " + ", ".join(conflicts))
+        self.automatic_backup()
+        try:
+            self.conn.execute("BEGIN IMMEDIATE")
+            self.conn.execute("UPDATE activities SET bimester=? WHERE class_id=? AND bimester=?",
+                              (target_bimester, class_id, source_bimester))
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        return len(activities)
+
     def average(self, student_id, class_id, bimester):
         rows = self.all("""SELECT a.weight, a.kind, a.max_vistos, g.score, g.vistos
                          FROM activities a LEFT JOIN grades g
@@ -228,14 +255,11 @@ class Database:
         total_weight = 0.0
         for weight, kind, max_vistos, score, vistos in rows:
             if kind == 'visto':
-                if max_vistos and vistos is not None:
-                    grade = max(0, min(10, (vistos / max_vistos) * 10))
-                else:
-                    continue
+                # Atividade sem lançamento conta como zero e participa do peso da média.
+                grade = max(0, min(10, ((vistos or 0) / max_vistos) * 10)) if max_vistos else 0
             else:
-                if score is None:
-                    continue
-                grade = max(0, min(10, score))
+                # Nota ainda não lançada equivale a zero; ao lançar, substitui este zero.
+                grade = max(0, min(10, score if score is not None else 0))
             weighted_sum += grade * weight
             total_weight += weight
         return (weighted_sum / total_weight) if total_weight else None
@@ -639,8 +663,10 @@ class App(ctk.CTk):
         side.grid(row=0, column=0, sticky="nsew")
         side.grid_propagate(False)
         side.grid_rowconfigure(9, weight=1)
-        ctk.CTkLabel(side, text="Prof.Control", text_color="#F4F7FB", font=ctk.CTkFont(family="KiriFont", size=24)).grid(row=0, column=0, padx=10, pady=(30, 10), sticky="ew")
-        ctk.CTkLabel(side, text="GESTÃO DE NOTAS ESCOLARES", text_color="#9EADC2", font=ctk.CTkFont(size=10, weight="bold")).grid(row=1, column=0, padx=10, pady=(0, 28), sticky="ew")
+        ctk.CTkLabel(side, text="Prof.Control", text_color="#F4F7FB", font=ctk.CTkFont(family="KiriFont", size=24),
+                     anchor="center").grid(row=0, column=0, padx=10, pady=(30, 10), sticky="ew")
+        ctk.CTkLabel(side, text="GESTÃO DE NOTAS ESCOLARES", text_color="#9EADC2",
+                     font=ctk.CTkFont(family="KiriFont", size=12), anchor="center").grid(row=1, column=0, padx=10, pady=(0, 28), sticky="ew")
         for i, (symbol, label, command) in enumerate([
             ("⌂", "Início", self.show_home),
             ("▦", "Turmas", self.show_classes),
@@ -1107,6 +1133,9 @@ class App(ctk.CTk):
         bim.set(str(selected_bimester)); bim.pack(side="left")
         self.add_activity_button = ctk.CTkButton(top, text="+ Nova atividade", command=lambda: self.add_activity(class_id, int(bim.get())))
         self.add_activity_button.pack(side="left", padx=12)
+        self.move_bimester_button = ctk.CTkButton(top, text="Alterar bimestre das notas",
+            command=lambda: self.change_grades_bimester(class_id, int(bim.get())))
+        self.move_bimester_button.pack(side="left", padx=6)
         self.close_button = ctk.CTkButton(top, text="Fechar bimestre", fg_color="#287a4b", hover_color="#1f603a", command=lambda: self.close_bimester(class_id, int(bim.get())))
         self.close_button.pack(side="right")
         self.bimester_status = ctk.CTkLabel(self.content, text="")
@@ -1128,6 +1157,42 @@ class App(ctk.CTk):
 
     def add_activity(self, class_id, bimester):
         self.open_activity_editor(class_id, bimester)
+
+    def change_grades_bimester(self, class_id, source_bimester):
+        """Corrige o bimestre de todas as atividades e notas sem relançamentos."""
+        if self.db.is_bimester_closed(class_id, source_bimester):
+            self.show_notice("Bimestre fechado", "Reabra o bimestre antes de alterar sua identificação.", parent=self)
+            return
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Alterar bimestre das notas")
+        dialog.geometry("480x250")
+        dialog.transient(self)
+        ctk.CTkLabel(dialog, text=f"Notas atualmente no {source_bimester}º bimestre",
+                     font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(22, 10))
+        ctk.CTkLabel(dialog, text="Selecione o bimestre correto:").pack(pady=4)
+        target = tk.StringVar(value=str(source_bimester))
+        ctk.CTkOptionMenu(dialog, values=["1", "2", "3", "4"], variable=target, width=120).pack(pady=8)
+        def apply():
+            destination = int(target.get())
+            if destination == source_bimester:
+                dialog.destroy()
+                return
+            if not self.confirm_action("Confirmar alteração",
+                    f"Todas as atividades e notas do {source_bimester}º bimestre serão transferidas para o {destination}º bimestre. "
+                    "Notas, pesos, vistos e observações serão mantidos. Deseja continuar?",
+                    parent=dialog, confirm_text="Alterar bimestre"):
+                return
+            try:
+                count = self.db.move_activities_to_bimester(class_id, source_bimester, destination)
+                dialog.destroy()
+                self.render_grades(class_id, destination)
+                self.show_notice("Bimestre atualizado",
+                    f"{count} atividade(s) e todos os lançamentos associados foram transferidos para o {destination}º bimestre.", parent=self)
+            except (ValueError, sqlite3.IntegrityError) as exc:
+                self.show_notice("Não foi possível alterar", str(exc), parent=dialog)
+        ctk.CTkButton(dialog, text="Confirmar alteração", command=apply, height=40).pack(pady=14)
+        self.center_dialog(dialog, self)
+        dialog.grab_set()
 
     def edit_activity(self, class_id, bimester, activities):
         if not activities:
@@ -1269,18 +1334,25 @@ class App(ctk.CTk):
             vals=[]
             for aid, aname, kind, weight, max_vistos in activities:
                 rec=self.db.all("SELECT score,vistos FROM grades WHERE activity_id=? AND student_id=?",(aid,sid))
-                if not rec or (rec[0][0] is None and rec[0][1] is None): value="—"
-                elif kind=='visto': value=f"{rec[0][1]}/{max_vistos}"
-                else: value=f"{rec[0][0]:.1f}"
+                if not rec or (rec[0][0] is None and rec[0][1] is None):
+                    value = f"0/{max_vistos}" if kind == "visto" and max_vistos else ("0" if kind == "regular" else "—")
+                elif kind == 'visto':
+                    value = f"{rec[0][1] or 0}/{max_vistos}"
+                else:
+                    value = f"{(rec[0][0] if rec[0][0] is not None else 0):.1f}"
                 vals.append(value)
             avg=self.db.average(sid,class_id,bimester)
             observation = self.db.all("SELECT observation FROM students WHERE id=?", (sid,))[0][0] or ""
             rounded = self.db.rounded_average(avg)
             vals=[sname, observation]+vals+[str(rounded) if rounded is not None else "—"]
             tree.insert("","end",iid=str(sid),values=vals)
+        # Mantém todos os IDs, inclusive os temporariamente ocultos pela pesquisa.
+        all_student_items = [str(sid) for sid, _name in students]
         def filter_students(*_):
             term = search.get().strip().casefold()
-            for item in tree.get_children(""):
+            for item in all_student_items:
+                if not tree.exists(item):
+                    continue
                 student_name = str(tree.item(item, "values")[0]).casefold()
                 if term in student_name:
                     tree.reattach(item, "", "end")
@@ -1605,8 +1677,9 @@ class App(ctk.CTk):
                     pass
                 editor.destroy()
             except (ValueError, TypeError):
+                finished["value"] = True
+                editor.destroy()
                 self.show_notice("Valor inválido", "Digite uma nota entre 0 e 10 ou uma quantidade inteira de vistos dentro do total permitido.", parent=self)
-                editor.focus_set()
             return "break"
 
         def cancel(_event=None):
@@ -1652,7 +1725,10 @@ class App(ctk.CTk):
                     self.db.run("INSERT INTO grades(activity_id,student_id,score) VALUES(?,?,?) ON CONFLICT(activity_id,student_id) DO UPDATE SET score=excluded.score,vistos=NULL",(activity[0],sid,n))
                 dialog.destroy(); self.refresh_grade_table(class_id,bimester)
             except ValueError:
+                value.delete(0, "end")
                 self.show_notice("Valor inválido", "Informe uma nota entre 0 e 10 ou uma quantidade de vistos dentro do total permitido.",parent=dialog)
+                if dialog.winfo_exists():
+                    value.focus_set()
         ctk.CTkButton(dialog,text="Salvar lançamento",command=save).pack(pady=18)
 
 if __name__ == "__main__":
