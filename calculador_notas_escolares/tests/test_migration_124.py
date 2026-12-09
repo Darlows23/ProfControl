@@ -130,7 +130,7 @@ class Migration124Tests(unittest.TestCase):
                 self.assertEqual(db.all("SELECT activity_id,student_id,score,vistos FROM grades WHERE activity_id=?", (activity_id,)),
                                  [(activity_id, student_id, 8.5, None)])
                 self.assertEqual(db.average(student_id, class_id, 2), 8.5)
-                backups = list((root / "backups").glob("notas_escolares_*.db"))
+                backups = list((root / "backups").glob("ProfControl_pre_alteracao_bimestre_*.db"))
                 self.assertEqual(len(backups), 1)
                 backup = sqlite3.connect(backups[0])
                 try:
