@@ -123,8 +123,9 @@ class Database:
         today = date.today().isoformat()
         if self.last_backup_day == today:
             return
-        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-        target = BACKUP_DIR / f"notas_escolares_{today}.db"
+        backup_dir = self.path.parent / "backups"
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        target = backup_dir / f"notas_escolares_{today}.db"
         if not target.exists():
             backup_conn = sqlite3.connect(target)
             try:
