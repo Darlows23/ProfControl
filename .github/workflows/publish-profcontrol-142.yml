@@ -79,4 +79,4 @@ jobs:
               sha256: packageSha,
               release_notes: "Abertura automática do bimestre com registros de interação mais recente; padrão no 1º Bimestre quando não houver registros; preservação dos dados e backup validado."
             };
-            await github.rest.repos.createOrUpdateFileContents({owner, repo, path, message: "Ativa atualização automática do Prof.Control 1.4.2", sha: current.data.sha, branch: "main", content: Buffer.from(JSON.stringify(manifest, null, 2) + "\\n").toString("base64")});
+            await github.rest.repos.createOrUpdateFileContents({owner, repo, path, message: "Ativa atualização automática do Prof.Control 1.4.2", sha: current.data.sha, branch: "main", content: Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64")});
