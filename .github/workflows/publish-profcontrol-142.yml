@@ -94,3 +94,5 @@ jobs:
               branch: "main",
               content: Buffer.from(JSON.stringify(manifest, null, 2) + "\\n").toString("base64")
             });
+
+# Workflow registrado para execução da versão 1.4.2.
