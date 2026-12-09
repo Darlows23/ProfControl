@@ -283,11 +283,14 @@ class Database:
         # Reconstrói somente o índice de atividade para dados de versões anteriores.
         self.conn.execute("""
             INSERT OR IGNORE INTO bimester_activity(class_id,bimester,last_interaction)
-            SELECT class_id,bimester,julianday('now') FROM activities
+            SELECT class_id,bimester,CAST(MAX(id) AS REAL)
+            FROM activities GROUP BY class_id,bimester
             UNION
-            SELECT class_id,bimester,julianday('now') FROM closed_bimesters
+            SELECT class_id,bimester,CAST(MAX(id) AS REAL)
+            FROM closed_bimesters GROUP BY class_id,bimester
             UNION
-            SELECT class_id,bimester,julianday('now') FROM reopened_bimesters
+            SELECT class_id,bimester,CAST(rowid AS REAL)
+            FROM reopened_bimesters
         """)
         self.conn.commit()
 
