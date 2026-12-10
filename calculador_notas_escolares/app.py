@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.4.2"  # seleção automática do bimestre com interação mais recente
+APP_VERSION = "1.4.3"  # turmas e alunos unificados em um único fluxo
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -448,7 +448,7 @@ class App(ctk.CTk):
             for source in sources:
                 try:
                     headers = {
-                        "User-Agent": "ProfControl-Updater/1.2.6",
+                        "User-Agent": "ProfControl-Updater/1.4.3",
                         "Accept": "application/vnd.github+json",
                         "Cache-Control": "no-cache",
                         "Pragma": "no-cache"
@@ -805,7 +805,6 @@ class App(ctk.CTk):
         for i, (symbol, label, command) in enumerate([
             ("⌂", "Início", self.show_home),
             ("▦", "Turmas", self.show_classes),
-            ("♙", "Alunos", self.show_students),
             ("✎", "Lançamento de notas", self.show_grades),
             ("▣", "Bimestres fechados", self.show_closed_bimesters),
             ("⚙", "Configurações", self.show_settings),
@@ -949,17 +948,31 @@ class App(ctk.CTk):
             tree.insert("", "end", iid=str(cid), values=(name, year or "—", count))
 
     def show_classes(self):
+        """Tela única de gerenciamento: seleciona uma turma para abrir sua lista de alunos."""
         self.clear_content()
-        self.heading("Turmas", "Cadastre e organize suas salas.")
+        self.heading("Turmas", "Crie uma turma ou abra uma existente para gerenciar seus alunos.")
         bar = ctk.CTkFrame(self.content, fg_color="transparent")
         bar.pack(fill="x")
-        ctk.CTkButton(bar, text="+ Nova turma", command=self.add_class).pack(side="left")
-        ctk.CTkButton(bar, text="Editar nome", command=self.edit_class).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text="Excluir turma selecionada", fg_color="#9b3030", hover_color="#7d2424", command=self.delete_class).pack(side="left")
-        self.class_tree = self.make_tree(self.content, ("name", "subject", "year", "students"), ("Turma", "Matéria", "Ano letivo", "Quantidade de alunos"))
+        ctk.CTkButton(bar, text="+ Criar turma", height=42, command=self.add_class).pack(side="left")
+        ctk.CTkButton(bar, text="Abrir turma", height=42, command=self.open_selected_class).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Editar turma", height=42, command=self.edit_class).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Excluir turma", height=42, fg_color="#9b3030", hover_color="#7d2424",
+                      command=self.delete_class).pack(side="left", padx=8)
+        self.class_tree = self.make_tree(
+            self.content, ("name", "subject", "year", "students"),
+            ("Turma", "Matéria", "Ano letivo", "Quantidade de alunos")
+        )
         for cid, name, subject, year in self.db.all("SELECT id, name, subject, school_year FROM classes ORDER BY name"):
             count = self.db.all("SELECT COUNT(*) FROM students WHERE class_id=?", (cid,))[0][0]
             self.class_tree.insert("", "end", iid=str(cid), values=(name, subject or "—", year or "—", count))
+        self.class_tree.bind("<Double-1>", lambda _event: self.open_selected_class())
+
+    def open_selected_class(self):
+        selected = self.class_tree.selection() if hasattr(self, "class_tree") else ()
+        if not selected:
+            self.show_notice("Turmas", "Selecione uma turma para abrir.")
+            return
+        self.render_students(int(selected[0]))
 
     def class_form(self, title, values=None, class_id=None):
         values = values or ("", "", "")
@@ -994,13 +1007,18 @@ class App(ctk.CTk):
                 fields[0].focus_set()
                 return
             if class_id is None:
-                self.db.run("INSERT INTO classes(name, school_year, subject) VALUES(?,?,?)",
-                            (name, year, subject))
+                new_class_id = self.db.run("INSERT INTO classes(name, school_year, subject) VALUES(?,?,?)",
+                                           (name, year, subject))
             else:
                 self.db.run("UPDATE classes SET name=?, school_year=?, subject=? WHERE id=?",
                             (name, year, subject, class_id))
+                new_class_id = class_id
             dialog.destroy()
-            self.show_classes()
+            if class_id is None:
+                # Após criar, abre a turma para que a lista de chamada possa ser importada imediatamente.
+                self.render_students(new_class_id)
+            else:
+                self.show_classes()
         ctk.CTkButton(actions, text="Cancelar", height=44, fg_color="#64748B",
                       hover_color="#475569", command=dialog.destroy).pack(side="left", expand=True, fill="x", padx=(0, 8))
         ctk.CTkButton(actions, text="Salvar turma", height=44, font=ctk.CTkFont(size=15, weight="bold"),
@@ -1049,55 +1067,85 @@ class App(ctk.CTk):
         ctk.CTkButton(dialog, text="Continuar", command=confirm).pack(pady=12)
 
     def show_students(self):
-        self.clear_content()
-        self.heading("Alunos", "Cadastre estudantes dentro de cada turma.")
-        self.choose_class(self.content, self.render_students)
+        """Compatibilidade com chamadas antigas: a gestão de alunos agora fica dentro de Turmas."""
+        self.show_classes()
 
     def render_students(self, class_id):
         self.current_class_id = class_id
         self.clear_content()
-        name = self.db.all("SELECT name FROM classes WHERE id=?", (class_id,))[0][0]
-        self.heading(f"Alunos — {name}", "Adicione, consulte ou remova estudantes desta turma.")
-        bar = ctk.CTkFrame(self.content, fg_color="transparent"); bar.pack(fill="x")
-        ctk.CTkButton(bar, text="+ Adicionar aluno", command=lambda: self.add_student(class_id)).pack(side="left")
-        ctk.CTkButton(bar, text="Importar lista da chamada", command=lambda: self.import_students(class_id)).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text="Editar nome", command=lambda: self.edit_student(class_id)).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text="Remover selecionado", fg_color="#9b3030", hover_color="#7d2424", command=lambda: self.delete_student(class_id)).pack(side="left")
+        row = self.db.all("SELECT name FROM classes WHERE id=?", (class_id,))
+        if not row:
+            self.show_classes()
+            return
+        name = row[0][0]
+        self.heading(f"Turmas  /  {name}", "Gerencie os alunos desta turma e importe sua lista de chamada.")
+        bar = ctk.CTkFrame(self.content, fg_color="transparent")
+        bar.pack(fill="x")
+        ctk.CTkButton(bar, text="← Voltar às turmas", height=42, fg_color="#64748B",
+                      hover_color="#475569", command=self.show_classes).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(bar, text="+ Adicionar aluno", height=42,
+                      command=lambda: self.add_student(class_id)).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Importar lista da chamada", height=42,
+                      command=lambda: self.import_students(class_id)).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Editar nome", height=42,
+                      command=lambda: self.edit_student(class_id)).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Remover selecionado", height=42, fg_color="#9b3030",
+                      hover_color="#7d2424", command=lambda: self.delete_student(class_id)).pack(side="left", padx=8)
+        student_count = self.db.all("SELECT COUNT(*) FROM students WHERE class_id=?", (class_id,))[0][0]
+        if student_count == 0:
+            ctk.CTkLabel(
+                self.content,
+                text="Esta turma ainda não possui alunos. Use “Importar lista da chamada” para cadastrar a turma rapidamente.",
+                text_color="#287A4B", font=ctk.CTkFont(size=14, weight="bold"),
+                wraplength=950, justify="left"
+            ).pack(anchor="w", pady=(10, 0))
         style = ttk.Style()
         style.configure("Student.Treeview", rowheight=48, font=("Droid Sans", 16))
         style.configure("Student.Treeview.Heading", font=("Droid Sans", 16, "bold"))
-        frame = ctk.CTkFrame(self.content); frame.pack(fill="both", expand=True, pady=10)
-        self.student_tree = ttk.Treeview(frame, columns=("name", "observation"), show="headings", style="Student.Treeview", height=14)
+        frame = ctk.CTkFrame(self.content)
+        frame.pack(fill="both", expand=True, pady=10)
+        self.student_tree = ttk.Treeview(frame, columns=("name", "observation"), show="headings",
+                                         style="Student.Treeview", height=14)
         self.student_tree.heading("name", text="Nome do aluno")
         self.student_tree.heading("observation", text="Observação")
         self.student_tree.column("name", width=300, anchor="w")
         self.student_tree.column("observation", width=650, anchor="w")
         sy = ttk.Scrollbar(frame, orient="vertical", command=self.student_tree.yview)
         self.student_tree.configure(yscrollcommand=sy.set)
-        self.student_tree.pack(side="left", fill="both", expand=True, padx=(8,0), pady=8)
-        sy.pack(side="right", fill="y", padx=(0,8), pady=8)
+        self.student_tree.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        sy.pack(side="right", fill="y", padx=(0, 8), pady=8)
         self.student_tree.column("name", width=220, anchor="w")
         self.student_tree.column("observation", width=500, anchor="w")
-        for sid, student, observation in self.db.all("SELECT id, name, observation FROM students WHERE class_id=? ORDER BY name", (class_id,)):
+        for sid, student, observation in self.db.all(
+            "SELECT id, name, observation FROM students WHERE class_id=? ORDER BY name", (class_id,)
+        ):
             self.student_tree.insert("", "end", iid=str(sid), values=(student, observation or ""))
         obs_panel = ctk.CTkFrame(self.content)
-        obs_panel.pack(fill="x", pady=(0,10))
-        ctk.CTkLabel(obs_panel, text="Observação individual do aluno selecionado", font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=12, pady=(8,2))
+        obs_panel.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(obs_panel, text="Observação individual do aluno selecionado",
+                     font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=12, pady=(8, 2))
         self.student_observation = ctk.CTkTextbox(obs_panel, height=65)
         self.student_observation.pack(fill="x", padx=12, pady=5)
-        self.student_observation.insert("1.0", "Selecione um aluno para escrever uma observação que ficará associada ao cadastro dele.")
+        self.student_observation.insert(
+            "1.0", "Selecione um aluno para escrever uma observação que ficará associada ao cadastro dele."
+        )
         self.student_observation.configure(state="disabled")
         self.student_observation_id = None
+
         def load_observation(_event=None):
             selected = self.student_tree.selection()
-            if not selected: return
+            if not selected:
+                return
             self.student_observation_id = int(selected[0])
             note = self.db.all("SELECT observation FROM students WHERE id=?", (self.student_observation_id,))[0][0] or ""
             self.student_observation.configure(state="normal")
             self.student_observation.delete("1.0", "end")
             self.student_observation.insert("1.0", note)
+
         self.student_tree.bind("<<TreeviewSelect>>", load_observation)
-        ctk.CTkButton(obs_panel, text="Salvar observação", command=self.save_student_observation).pack(anchor="e", padx=12, pady=(0,8))
+        ctk.CTkButton(obs_panel, text="Salvar observação", command=self.save_student_observation).pack(
+            anchor="e", padx=12, pady=(0, 8)
+        )
 
     def save_student_observation(self):
         sid = getattr(self, "student_observation_id", None)
