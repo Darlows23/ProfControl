@@ -1,9 +1,9 @@
-name: Prof.Control 1.4.2 - abertura automática do último bimestre
+name: Prof.Control 1.4.3 - navegação unificada de turmas e alunos
 
 on:
   push:
     branches:
-      - release/1.4.2-bimestre-automatico
+      - release/1.4.3-bimestre-automatico
 
 permissions:
   contents: write
@@ -48,23 +48,23 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force output | Out-Null
-          Compress-Archive -Path 'dist/Prof.Control/*' -DestinationPath 'output/ProfControl_1.4.2_update.zip' -CompressionLevel Optimal -Force
-          $hash = (Get-FileHash 'output/ProfControl_1.4.2_update.zip' -Algorithm SHA256).Hash.ToLower()
+          Compress-Archive -Path 'dist/Prof.Control/*' -DestinationPath 'output/ProfControl_1.4.3_update.zip' -CompressionLevel Optimal -Force
+          $hash = (Get-FileHash 'output/ProfControl_1.4.3_update.zip' -Algorithm SHA256).Hash.ToLower()
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "sha256=$hash`n", [System.Text.UTF8Encoding]::new($false))
-          $zip = Get-Item 'output/ProfControl_1.4.2_update.zip'
+          $zip = Get-Item 'output/ProfControl_1.4.3_update.zip'
           if ($zip.Length -lt 1000000) { throw "Pacote ZIP incompleto." }
           Write-Host "Pacote validado: $($zip.Length) bytes; SHA256=$hash"
 
-      - name: Publicar versão 1.4.2
+      - name: Publicar versão 1.4.3
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.2
-          name: Prof.Control 1.4.2
+          tag_name: v1.4.3
+          name: Prof.Control 1.4.3
           body: |
-            Abre automaticamente a turma no bimestre com registros que recebeu a última edição ou interação.
-            Se nenhum bimestre tiver registros, abre o 1º Bimestre.
-            Mantém as correções de maximização, tipografia, identidade visual e proteção do banco de dados da versão 1.4.1.
-          files: output/ProfControl_1.4.2_update.zip
+            Unifica Turmas e Alunos em um único fluxo de navegação.
+            Ao criar uma turma, abre diretamente sua lista para adicionar alunos ou importar a chamada.
+            Mantém os dados, cálculos, vistos, observações, fechamentos, backups e seleção automática do bimestre da versão 1.4.2.
+          files: output/ProfControl_1.4.3_update.zip
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -82,17 +82,17 @@ jobs:
             if (!/^[a-f0-9]{64}$/.test(packageSha)) throw new Error("SHA-256 do pacote ausente ou inválido; manifesto não será alterado.");
             const current = await github.rest.repos.getContent({owner, repo, path, ref: "main"});
             const manifest = {
-              version: "1.4.2",
-              url: `https://github.com/${owner}/${repo}/releases/download/v1.4.2/ProfControl_1.4.2_update.zip`,
+              version: "1.4.3",
+              url: `https://github.com/${owner}/${repo}/releases/download/v1.4.3/ProfControl_1.4.3_update.zip`,
               sha256: packageSha,
-              release_notes: "Abertura automática do bimestre com registros de interação mais recente; padrão no 1º Bimestre quando não houver registros; preservação de dados e backup validado."
+              release_notes: "Unificação das telas Turmas e Alunos; criação de turma abre a lista de alunos com opção imediata de importar chamada; preserva dados e funcionalidades da versão 1.4.2."
             };
             await github.rest.repos.createOrUpdateFileContents({
               owner, repo, path,
-              message: "Ativa atualização automática do Prof.Control 1.4.2",
+              message: "Ativa atualização automática do Prof.Control 1.4.3",
               sha: current.data.sha,
               branch: "main",
               content: Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64")
             });
 
-# Workflow registrado para execução da versão 1.4.2.
+# Workflow registrado para execução da versão 1.4.3.
