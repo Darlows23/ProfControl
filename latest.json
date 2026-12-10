@@ -1,6 +1,6 @@
 {
-  "version": "1.4.2",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.2/ProfControl_1.4.2_update.zip",
-  "sha256": "098d022f21ed7880084e7a9e90fb020a01c3c4d6bff61b9ac9530782e7fed321",
-  "release_notes": "Abertura automática do bimestre com registros de interação mais recente; padrão no 1º Bimestre quando não houver registros; preservação de dados e backup validado."
+  "version": "1.4.3",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.3/ProfControl_1.4.3_update.zip",
+  "sha256": "56f5c303b2c2429ed140a3d6eeab9a7195c8ee81f76a6e4cd63366510a74d87d",
+  "release_notes": "Unificação das telas Turmas e Alunos; criação de turma abre a lista de alunos com opção imediata de importar chamada; preserva dados e funcionalidades da versão 1.4.2."
 }
