@@ -3,7 +3,7 @@ name: Prof.Control 1.4.3 - navegação unificada de turmas e alunos
 on:
   push:
     branches:
-      - release/1.4.3-bimestre-automatico
+      - release/1.4.3-turmas-unificadas
 
 permissions:
   contents: write
