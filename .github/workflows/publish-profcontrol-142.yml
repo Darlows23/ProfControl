@@ -1,9 +1,9 @@
-name: Prof.Control 1.4.4 - finalizar ano letivo
+name: Prof.Control 1.4.5 - botão de encerramento anual
 
 on:
   push:
     branches:
-      - release/1.4.4-finalizar-ano-letivo
+      - release/1.4.5-finalizar-ano-letivo
 
 permissions:
   contents: write
@@ -52,23 +52,23 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force output | Out-Null
-          Compress-Archive -Path 'dist/Prof.Control/*' -DestinationPath 'output/ProfControl_1.4.4_update.zip' -CompressionLevel Optimal -Force
-          $hash = (Get-FileHash 'output/ProfControl_1.4.4_update.zip' -Algorithm SHA256).Hash.ToLower()
+          Compress-Archive -Path 'dist/Prof.Control/*' -DestinationPath 'output/ProfControl_1.4.5_update.zip' -CompressionLevel Optimal -Force
+          $hash = (Get-FileHash 'output/ProfControl_1.4.5_update.zip' -Algorithm SHA256).Hash.ToLower()
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "sha256=$hash`n", [System.Text.UTF8Encoding]::new($false))
-          $zip = Get-Item 'output/ProfControl_1.4.4_update.zip'
+          $zip = Get-Item 'output/ProfControl_1.4.5_update.zip'
           if ($zip.Length -lt 1000000) { throw "Pacote ZIP incompleto." }
           Write-Host "Pacote validado: $($zip.Length) bytes; SHA256=$hash"
 
-      - name: Publicar versão 1.4.4
+      - name: Publicar versão 1.4.5
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.4
-          name: Prof.Control 1.4.4
+          tag_name: v1.4.5
+          name: Prof.Control 1.4.5
           body: |
             Adiciona a opção Finalizar ano letivo nas Configurações.
             Remove turmas, alunos, observações, atividades, notas, vistos, históricos de bimestres, backups automáticos locais e cache temporário.
             Preserva o cadastro do professor, a estrutura do banco e todas as funcionalidades do aplicativo.
-          files: output/ProfControl_1.4.4_update.zip
+          files: output/ProfControl_1.4.5_update.zip
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -86,17 +86,17 @@ jobs:
             if (!/^[a-f0-9]{64}$/.test(packageSha)) throw new Error("SHA-256 do pacote ausente ou inválido; manifesto não será alterado.");
             const current = await github.rest.repos.getContent({owner, repo, path, ref: "main"});
             const manifest = {
-              version: "1.4.4",
-              url: `https://github.com/${owner}/${repo}/releases/download/v1.4.4/ProfControl_1.4.4_update.zip`,
+              version: "1.4.5",
+              url: `https://github.com/${owner}/${repo}/releases/download/v1.4.5/ProfControl_1.4.5_update.zip`,
               sha256: packageSha,
-              release_notes: "Finalização do ano letivo: limpeza dos registros escolares e backups automáticos/cache locais, preservando o cadastro do professor e a estrutura do aplicativo."
+              release_notes: "Reposiciona o botão Finalizar ano letivo para as telas Início e Bimestres fechados, em área destacada e com botão de ação explícito. Mantém confirmação, limpeza anual e preservação do cadastro do professor."
             };
             await github.rest.repos.createOrUpdateFileContents({
               owner, repo, path,
-              message: "Ativa atualização automática do Prof.Control 1.4.4",
+              message: "Ativa atualização automática do Prof.Control 1.4.5",
               sha: current.data.sha,
               branch: "main",
               content: Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64")
             });
 
-# Workflow registrado para execução da versão 1.4.4.
+# Workflow registrado para execução da versão 1.4.5.
