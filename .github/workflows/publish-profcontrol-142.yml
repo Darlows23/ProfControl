@@ -3,7 +3,7 @@ name: Prof.Control 1.4.5 - botão de encerramento anual
 on:
   push:
     branches:
-      - release/1.4.5-finalizar-ano-letivo
+      - release/1.4.5-botao-encerramento-ano
 
 permissions:
   contents: write
