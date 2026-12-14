@@ -775,10 +775,10 @@ class App(ctk.CTk):
         warning = (
             "ATENÇÃO: esta ação apagará definitivamente os registros escolares deste Prof.Control.\n\n"
             "Serão excluídos: turmas, alunos, observações, atividades, notas, vistos, "
-            "histórico de bimestres fechados/reabertos e backups automáticos locais. "
+            "histórico de bimestres fechados/reabertos e todos os backups guardados na pasta local do Prof.Control (automáticos ou salvos nela). "
             "Também serão removidos os arquivos temporários de atualização e cache.\n\n"
             "Somente o cadastro do professor será preservado. A estrutura do programa e suas configurações essenciais continuarão funcionando.\n\n"
-            "Depois da confirmação, os dados apagados não poderão ser recuperados pelo Prof.Control. "
+            "Depois da confirmação, os dados apagados e os backups guardados na pasta local não poderão ser recuperados pelo Prof.Control. "
             "Cópias exportadas manualmente para outros locais não são alcançadas por esta operação.\n\n"
             "Deseja realmente iniciar um novo ano letivo?"
         )
