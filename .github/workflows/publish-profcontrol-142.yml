@@ -3,7 +3,7 @@ name: Prof.Control 1.4.6 - correção do botão de encerramento
 on:
   push:
     branches:
-      - release/1.4.6-botao-encerramento-ano
+      - release/1.4.6-corrige-botao-finalizar-ano
 
 permissions:
   contents: write
