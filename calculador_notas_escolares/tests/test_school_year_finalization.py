@@ -73,7 +73,7 @@ class SchoolYearFinalizationTests(unittest.TestCase):
         updates_dir = self.root / "updates"
         cache_dir = self.root / "cache"
         for folder in (backup_dir, updates_dir, cache_dir):
-            folder.mkdir()
+            folder.mkdir(exist_ok=True)
             (folder / "temporary.bin").write_bytes(b"temporary")
         errors = prof_app.clear_year_data_cache(self.root, backup_dir)
         self.assertEqual(errors, [])
