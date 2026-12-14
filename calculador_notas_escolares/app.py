@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.4.5"  # botão de encerramento anual em Início e Bimestres fechados
+APP_VERSION = "1.4.6"  # corrige associação do botão de encerramento à janela principal
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -305,29 +305,6 @@ class Database:
             FROM reopened_bimesters
         """)
         self.conn.commit()
-
-    def render_year_end_action(self, parent):
-        """Exibe a ação de encerramento anual em uma área própria e bem destacada."""
-        panel = ctk.CTkFrame(
-            parent, corner_radius=14, border_width=2,
-            border_color="#B54735", fg_color=("#FFF4F2", "#2B2022")
-        )
-        panel.pack(fill="x", pady=(16, 18))
-        ctk.CTkLabel(
-            panel, text="ENCERRAMENTO DO ANO LETIVO",
-            font=ctk.CTkFont(size=18, weight="bold"), text_color=("#842F28", "#F2B8B2")
-        ).pack(anchor="w", padx=20, pady=(16, 4))
-        ctk.CTkLabel(
-            panel,
-            text="Conclua o ano e prepare o Prof.Control para um novo ciclo. Esta ação apaga os registros escolares e os backups locais, mantendo o cadastro do professor.",
-            font=ctk.CTkFont(size=14), wraplength=980, justify="left"
-        ).pack(anchor="w", padx=20, pady=(2, 12))
-        ctk.CTkButton(
-            panel, text="⏹  FINALIZAR ANO LETIVO", height=54, width=330,
-            fg_color="#A83232", hover_color="#842626",
-            text_color="#FFFFFF", font=ctk.CTkFont(size=17, weight="bold"),
-            command=self.finalize_school_year
-        ).pack(anchor="w", padx=20, pady=(0, 18))
 
     def finalize_school_year(self):
         """Apaga registros escolares, preservando somente o cadastro do professor."""
@@ -778,6 +755,29 @@ class App(ctk.CTk):
         ctk.CTkButton(actions, text="Selecionar backup e restaurar", height=42,
                       fg_color="#8A5A32", hover_color="#704726", command=restore_backup).pack(side="left", padx=8)
         ctk.CTkLabel(backups, text=f"Backups automáticos: {BACKUP_DIR}", font=ctk.CTkFont(size=12), wraplength=850, justify="left", text_color="gray65").pack(anchor="w", padx=18, pady=(2, 16))
+
+    def render_year_end_action(self, parent):
+        """Exibe a ação de encerramento anual em uma área própria e bem destacada."""
+        panel = ctk.CTkFrame(
+            parent, corner_radius=14, border_width=2,
+            border_color="#B54735", fg_color=("#FFF4F2", "#2B2022")
+        )
+        panel.pack(fill="x", pady=(16, 18))
+        ctk.CTkLabel(
+            panel, text="ENCERRAMENTO DO ANO LETIVO",
+            font=ctk.CTkFont(size=18, weight="bold"), text_color=("#842F28", "#F2B8B2")
+        ).pack(anchor="w", padx=20, pady=(16, 4))
+        ctk.CTkLabel(
+            panel,
+            text="Conclua o ano e prepare o Prof.Control para um novo ciclo. Esta ação apaga os registros escolares e os backups locais, mantendo o cadastro do professor.",
+            font=ctk.CTkFont(size=14), wraplength=980, justify="left"
+        ).pack(anchor="w", padx=20, pady=(2, 12))
+        ctk.CTkButton(
+            panel, text="⏹  FINALIZAR ANO LETIVO", height=54, width=330,
+            fg_color="#A83232", hover_color="#842626",
+            text_color="#FFFFFF", font=ctk.CTkFont(size=17, weight="bold"),
+            command=self.finalize_school_year
+        ).pack(anchor="w", padx=20, pady=(0, 18))
 
     def finalize_school_year(self):
         warning = (
