@@ -1,6 +1,6 @@
 {
-  "version": "1.4.5",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.5/ProfControl_1.4.5_update.zip",
-  "sha256": "01ed85d9db0e5be1f2f998669b2bb7cf3f3fd57a1f64e9e2dbe1b0b3b1de66e6",
-  "release_notes": "Reposiciona o botão Finalizar ano letivo para as telas Início e Bimestres fechados, em área destacada e com botão de ação explícito. Mantém confirmação, limpeza anual e preservação do cadastro do professor."
+  "version": "1.4.6",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.6/ProfControl_1.4.6_update.zip",
+  "sha256": "5a1d873a3e474691152f3ff7cfaa6b82dd0adf87276bcf46e06700ea88a3934a",
+  "release_notes": "Corrige o erro de inicialização da versão 1.4.5: o método do botão Finalizar ano letivo passa a pertencer à janela principal. Mantém o botão destacado em Início e Bimestres fechados, confirmação de segurança e preservação do cadastro do professor."
 }
