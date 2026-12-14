@@ -1,9 +1,9 @@
-name: Prof.Control 1.4.4 - navegação unificada de turmas e alunos
+name: Prof.Control 1.4.4 - finalizar ano letivo
 
 on:
   push:
     branches:
-      - release/1.4.4-turmas-unificadas
+      - release/1.4.4-finalizar-ano-letivo
 
 permissions:
   contents: write
