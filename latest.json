@@ -1,6 +1,6 @@
 {
-  "version": "1.4.4",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.4/ProfControl_1.4.4_update.zip",
-  "sha256": "504a0950ee47059af66fdf16f6fead96e78a97269de310d385cfd982bfe9ef73",
-  "release_notes": "Finalização do ano letivo: limpeza dos registros escolares e backups automáticos/cache locais, preservando o cadastro do professor e a estrutura do aplicativo."
+  "version": "1.4.5",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.5/ProfControl_1.4.5_update.zip",
+  "sha256": "01ed85d9db0e5be1f2f998669b2bb7cf3f3fd57a1f64e9e2dbe1b0b3b1de66e6",
+  "release_notes": "Reposiciona o botão Finalizar ano letivo para as telas Início e Bimestres fechados, em área destacada e com botão de ação explícito. Mantém confirmação, limpeza anual e preservação do cadastro do professor."
 }
