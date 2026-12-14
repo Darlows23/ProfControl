@@ -1,6 +1,6 @@
 {
-  "version": "1.4.3",
-  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.3/ProfControl_1.4.3_update.zip",
-  "sha256": "56f5c303b2c2429ed140a3d6eeab9a7195c8ee81f76a6e4cd63366510a74d87d",
-  "release_notes": "Unificação das telas Turmas e Alunos; criação de turma abre a lista de alunos com opção imediata de importar chamada; preserva dados e funcionalidades da versão 1.4.2."
+  "version": "1.4.4",
+  "url": "https://github.com/Darlows23/ProfControl/releases/download/v1.4.4/ProfControl_1.4.4_update.zip",
+  "sha256": "504a0950ee47059af66fdf16f6fead96e78a97269de310d385cfd982bfe9ef73",
+  "release_notes": "Finalização do ano letivo: limpeza dos registros escolares e backups automáticos/cache locais, preservando o cadastro do professor e a estrutura do aplicativo."
 }
