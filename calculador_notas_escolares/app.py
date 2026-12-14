@@ -20,7 +20,7 @@ from tkinter import ttk, messagebox, simpledialog
 import customtkinter as ctk
 from PIL import Image
 
-APP_VERSION = "1.4.3"  # turmas e alunos unificados em um único fluxo
+APP_VERSION = "1.4.4"  # finalização segura do ano letivo
 # Configure após criar o repositório público no GitHub (ex.: usuario/ProfControl).
 GITHUB_REPOSITORY = "Darlows23/ProfControl"
 UPDATE_MANIFEST_URL = f"https://raw.githubusercontent.com/{GITHUB_REPOSITORY}/main/latest.json"
@@ -71,6 +71,18 @@ def get_user_data_dir():
 DATA_DIR = get_user_data_dir()
 DB_PATH = DATA_DIR / "notas_escolares.db"
 BACKUP_DIR = DATA_DIR / "backups"
+
+
+def clear_year_data_cache(data_dir=DATA_DIR, backup_dir=BACKUP_DIR):
+    """Remove backups locais e arquivos temporários/cache do Prof.Control."""
+    errors = []
+    for folder in (Path(backup_dir), Path(data_dir) / "updates", Path(data_dir) / "cache"):
+        try:
+            if folder.exists():
+                shutil.rmtree(folder)
+        except Exception as exc:
+            errors.append(f"{folder.name}: {exc}")
+    return errors
 
 # Migração inicial: se houver banco antigo junto ao programa, copia-o
 # para a pasta de dados do usuário sem sobrescrever um banco já existente.
@@ -294,6 +306,34 @@ class Database:
         """)
         self.conn.commit()
 
+    def finalize_school_year(self):
+        """Apaga registros escolares, preservando somente o cadastro do professor."""
+        tables = (
+            "grades", "activities", "students", "classes",
+            "closed_bimesters", "reopened_bimesters", "bimester_activity",
+        )
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            for table in tables:
+                self.conn.execute(f"DELETE FROM {table}")
+            self.conn.execute("DELETE FROM app_settings WHERE key <> ?", ("professor_name",))
+            sequence_exists = self.conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+            ).fetchone()
+            if sequence_exists:
+                placeholders = ",".join("?" for _ in tables)
+                self.conn.execute(
+                    f"DELETE FROM sqlite_sequence WHERE name IN ({placeholders})", tables
+                )
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        try:
+            self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.DatabaseError:
+            pass
+
     def latest_recorded_bimester(self, class_id):
         """Retorna o bimestre com registros que recebeu a interação mais recente."""
         row = self.conn.execute("""
@@ -448,7 +488,7 @@ class App(ctk.CTk):
             for source in sources:
                 try:
                     headers = {
-                        "User-Agent": "ProfControl-Updater/1.4.3",
+                        "User-Agent": "ProfControl-Updater/1.4.4",
                         "Accept": "application/vnd.github+json",
                         "Cache-Control": "no-cache",
                         "Pragma": "no-cache"
@@ -715,6 +755,61 @@ class App(ctk.CTk):
         ctk.CTkButton(actions, text="Selecionar backup e restaurar", height=42,
                       fg_color="#8A5A32", hover_color="#704726", command=restore_backup).pack(side="left", padx=8)
         ctk.CTkLabel(backups, text=f"Backups automáticos: {BACKUP_DIR}", font=ctk.CTkFont(size=12), wraplength=850, justify="left", text_color="gray65").pack(anchor="w", padx=18, pady=(2, 16))
+
+        year_end = ctk.CTkFrame(self.content, corner_radius=12, border_width=1, border_color="#B54735")
+        year_end.pack(fill="x", pady=(0, 14))
+        ctk.CTkLabel(year_end, text="Encerramento do ano letivo", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=18, pady=(16, 4))
+        ctk.CTkLabel(
+            year_end,
+            text="Apaga turmas, alunos, atividades, notas, observações, bimestres fechados e backups automáticos locais. O cadastro do professor será mantido.",
+            font=ctk.CTkFont(size=14), wraplength=850, justify="left"
+        ).pack(anchor="w", padx=18, pady=4)
+        ctk.CTkButton(
+            year_end, text="Finalizar ano letivo", height=44,
+            fg_color="#A83D32", hover_color="#842F28",
+            font=ctk.CTkFont(size=15, weight="bold"),
+            command=self.finalize_school_year
+        ).pack(anchor="w", padx=18, pady=(10, 18))
+
+    def finalize_school_year(self):
+        warning = (
+            "ATENÇÃO: esta ação apagará definitivamente os registros escolares deste Prof.Control.\n\n"
+            "Serão excluídos: turmas, alunos, observações, atividades, notas, vistos, "
+            "histórico de bimestres fechados/reabertos e backups automáticos locais. "
+            "Também serão removidos os arquivos temporários de atualização e cache.\n\n"
+            "Somente o cadastro do professor será preservado. A estrutura do programa e suas configurações essenciais continuarão funcionando.\n\n"
+            "Depois da confirmação, os dados apagados não poderão ser recuperados pelo Prof.Control. "
+            "Cópias exportadas manualmente para outros locais não são alcançadas por esta operação.\n\n"
+            "Deseja realmente iniciar um novo ano letivo?"
+        )
+        if not self.confirm_action(
+            "Finalizar ano letivo", warning, parent=self,
+            confirm_text="Apagar registros e finalizar", danger=True
+        ):
+            return
+        try:
+            self.db.finalize_school_year()
+            cache_errors = clear_year_data_cache()
+            self.current_class_id = None
+            self.current_bimester.set(1)
+            self.show_home()
+            message = (
+                "O ano letivo foi encerrado e os registros escolares deste Prof.Control foram apagados. "
+                "Seu cadastro de professor foi preservado.\n\n"
+                "Boas férias e um merecido recesso! Que este período renove suas energias, "
+                "alimente seus sonhos e fortaleça sua paixão por ensinar. "
+                "Cada conhecimento compartilhado ajuda a transformar vidas e construir futuros.\n\n"
+                "Obrigado por fazer a diferença. Até o próximo ano letivo!"
+            )
+            if cache_errors:
+                message += "\n\nAlguns arquivos temporários não puderam ser removidos:\n" + "\n".join(cache_errors)
+            self.show_notice("Boas férias!", message, parent=self)
+        except Exception as exc:
+            self.show_notice(
+                "Não foi possível finalizar o ano letivo",
+                "O Prof.Control encontrou um problema durante a operação. Verifique os dados antes de tentar novamente.\n\n"
+                + str(exc), parent=self
+            )
 
     def show_notice(self, title, message, parent=None):
         import textwrap
